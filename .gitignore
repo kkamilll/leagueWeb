@@ -1,0 +1,14 @@
+node_modules/
+client/node_modules/
+client/dist/
+.env
+.env.*
+!.env.example
+server/league.db
+server/league.db-*
+*.db
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
