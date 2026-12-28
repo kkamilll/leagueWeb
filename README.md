@@ -75,7 +75,7 @@ docker run -d -p 3001:3001 -v league-data:/data \
   -e JWT_SECRET=<losowy-klucz> -e ADMIN_PASSWORD=<silne-haslo> volley-league
 ```
 
-Bez Dockera: `npm install && npm run build`, potem `npm start`. Krok po kroku: [docs/hosting.md](docs/hosting.md).
+Bez Dockera: `npm install && npm run build`, potem `npm start`. Krok po kroku: [docs/hosting.md](docs/hosting.md). Plany rozwoju: [TODO.md](TODO.md).
 
 ## Bezpieczeństwo
 

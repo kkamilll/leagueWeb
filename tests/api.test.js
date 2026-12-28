@@ -169,7 +169,7 @@ for (const [name, start] of [
         admin
       );
       assert.equal(s.data.website, '');
-      assert.equal(s.data.color, '#2f6f9f');
+      assert.equal(s.data.color, '#38bdf8');
     });
 
     it('edytuje drużynę i zawodnika', async () => {

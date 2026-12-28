@@ -1,6 +1,6 @@
 // Schema and first-run data. No Node.js imports: the browser demo runs this file too.
 
-const LEAGUE_COLORS = { primary: '#1d5fbf', accent: '#1d5fbf' };
+const LEAGUE_COLORS = { primary: '#f59e0b', accent: '#38bdf8' };
 
 export function initSchema(db) {
   db.exec(`
@@ -200,12 +200,16 @@ export function initSchema(db) {
     db.exec('ALTER TABLE playoff_matches ADD COLUMN season_id INTEGER REFERENCES seasons(id) ON DELETE CASCADE');
   }
 
-  // Once: leagues that never changed the previous default colours get the new ones
-  if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+  // Once: leagues that still use an earlier default colour pair get the current one
+  if (db.prepare('PRAGMA user_version').get().user_version < 3) {
     db.prepare(
-      "UPDATE league_settings SET primary_color = ?, accent_color = ? WHERE primary_color = '#f59e0b' AND accent_color = '#38bdf8'"
+      `
+      UPDATE league_settings SET primary_color = ?, accent_color = ?
+      WHERE (primary_color = '#7d1f2f' AND accent_color = '#e3a72f')
+         OR (primary_color = '#1d5fbf' AND accent_color = '#1d5fbf')
+    `
     ).run(LEAGUE_COLORS.primary, LEAGUE_COLORS.accent);
-    db.exec('PRAGMA user_version = 1');
+    db.exec('PRAGMA user_version = 3');
   }
 }
 
@@ -229,9 +233,9 @@ function seedSeasonsAndBackfill(db) {
 
 function seedSponsors(db) {
   const ins = db.prepare('INSERT INTO sponsors (name, tier, website, color) VALUES (?, ?, ?, ?)');
-  ins.run('SportArena Pro', 'Sponsor Główny', 'https://example.com', '#d9912b');
-  ins.run('VolleyGear Polska', 'Partner Techniczny', 'https://example.com', '#2f6f9f');
-  ins.run('FizjoPunkt', 'Partner Medyczny', 'https://example.com', '#2f8a5b');
+  ins.run('SportArena Pro', 'Sponsor Główny', 'https://example.com', '#f59e0b');
+  ins.run('VolleyGear Polska', 'Partner Techniczny', 'https://example.com', '#38bdf8');
+  ins.run('FizjoPunkt', 'Partner Medyczny', 'https://example.com', '#10b981');
 }
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
@@ -306,7 +310,7 @@ function seedDemoData(db, now) {
       div1,
       'Błyskawica Północ',
       'BŁY',
-      '#2f6f9f',
+      '#38bdf8',
       'Marek Kowalczyk',
       'Hala OSiR Centrum, Boisko A',
       2019,
@@ -318,7 +322,7 @@ function seedDemoData(db, now) {
       div1,
       'Tytani Południe',
       'TYT',
-      '#d9912b',
+      '#f59e0b',
       'Tomasz Zieliński',
       'Arena Południe, Boisko 1',
       2018,
@@ -330,7 +334,7 @@ function seedDemoData(db, now) {
       div1,
       'Sokół Volley',
       'SOK',
-      '#2f8a5b',
+      '#10b981',
       'Piotr Nowakowski',
       'Hala Sportowa ZSP nr 4',
       2021,
@@ -342,7 +346,7 @@ function seedDemoData(db, now) {
       div1,
       'Wulkan Team',
       'WUL',
-      '#b8322a',
+      '#ef4444',
       'Andrzej Wójcik',
       'Hala OSiR Centrum, Boisko B',
       2020,
@@ -354,7 +358,7 @@ function seedDemoData(db, now) {
       div1,
       'KS Gwiazda',
       'GWI',
-      '#6b4a86',
+      '#a855f7',
       'Katarzyna Mazur',
       'Hala Akademicka AZS',
       2017,
@@ -366,7 +370,7 @@ function seedDemoData(db, now) {
       div1,
       'Huragan Wschód',
       'HUR',
-      '#b5476c',
+      '#ec4899',
       'Rafał Kaczmarek',
       'Hala Miejska Wschód',
       2022,
@@ -378,7 +382,7 @@ function seedDemoData(db, now) {
       div1,
       'Stalowi Siatkarze',
       'STA',
-      '#3b4a7a',
+      '#6366f1',
       'Grzegorz Dąbrowski',
       'Arena Południe, Boisko 2',
       2020,
@@ -390,7 +394,7 @@ function seedDemoData(db, now) {
       div1,
       'Orły Parkietu',
       'ORŁ',
-      '#3f8c88',
+      '#14b8a6',
       'Łukasz Piotrowski',
       'Hala Sportowa ZSP nr 4',
       2023,
@@ -404,7 +408,7 @@ function seedDemoData(db, now) {
       div2,
       'Mix Volley Stars',
       'MVS',
-      '#cf6330',
+      '#f97316',
       'Anna Kamińska',
       'Hala Akademicka AZS',
       2021,
@@ -416,7 +420,7 @@ function seedDemoData(db, now) {
       div2,
       'Siatkarska Ekipa',
       'SIA',
-      '#4d93a8',
+      '#06b6d4',
       'Paweł Dudek',
       'Hala OSiR Centrum, Boisko B',
       2020,
@@ -428,7 +432,7 @@ function seedDemoData(db, now) {
       div2,
       'Blok & As',
       'B&A',
-      '#7d9440',
+      '#84cc16',
       'Ewa Nowicka',
       'Arena Południe, Boisko 2',
       2022,
@@ -440,7 +444,7 @@ function seedDemoData(db, now) {
       div2,
       'Piąty Set',
       'P5S',
-      '#96608f',
+      '#e879f9',
       'Michał Krawczyk',
       'Hala Miejska Wschód',
       2023,

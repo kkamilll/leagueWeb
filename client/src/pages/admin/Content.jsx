@@ -88,7 +88,7 @@ export function Sponsors({ ctx: { sponsors, openForm, ask } }) {
             openForm({
               title: 'Dodaj sponsora',
               path: '/api/sponsors',
-              initial: { tier: 'Partner', color: '#2f6f9f' },
+              initial: { tier: 'Partner', color: '#38bdf8' },
               fields: SPONSOR_FIELDS,
               submit: 'Dodaj sponsora',
               done: 'Dodano sponsora.'

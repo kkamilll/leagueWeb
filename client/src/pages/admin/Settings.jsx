@@ -20,6 +20,15 @@ const FIELDS = [
   ['require_login_to_vote', 'Głosowanie na MVP tylko po zalogowaniu', { type: 'checkbox' }]
 ];
 
+const PALETTES = [
+  ['Pomarańcz i błękit', '#f59e0b', '#38bdf8'],
+  ['Bordo i złoto', '#7d1f2f', '#e3a72f'],
+  ['Zieleń i limonka', '#1f5a3d', '#c3d14b'],
+  ['Granat i pomarańcz', '#233a66', '#f08a3c'],
+  ['Śliwka i róż', '#54305f', '#eb8fa8'],
+  ['Grafit i czerwień', '#33373d', '#e2574c']
+];
+
 export default function Settings({ ctx }) {
   const { league, ask, openForm, notify, onNewLeague } = ctx;
   const [form, setForm] = useState(league);
@@ -38,6 +47,23 @@ export default function Settings({ ctx }) {
             ask({ method: 'PUT', path: '/api/league', body: form, done: 'Zapisano ustawienia.' });
           }}
         >
+          <div className="form-group wide">
+            <span>Gotowe zestawy kolorów</span>
+            <div className="palettes">
+              {PALETTES.map(([label, primary, accent]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={form.primary_color === primary && form.accent_color === accent}
+                  onClick={() => setForm({ ...form, primary_color: primary, accent_color: accent })}
+                >
+                  <span style={{ background: `linear-gradient(90deg, ${primary} 65%, ${accent} 65%)` }} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <small className="muted">Wybierz zestaw i zapisz ustawienia. Własne kolory ustawisz niżej.</small>
+          </div>
           <FormFields fields={FIELDS} form={form} setForm={setForm} notify={notify} />
           <div className="wide">
             <button type="submit" className="btn btn-primary">

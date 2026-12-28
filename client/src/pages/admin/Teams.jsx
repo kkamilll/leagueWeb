@@ -88,7 +88,7 @@ export default function Teams({ ctx }) {
             openForm({
               title: 'Dodaj drużynę',
               path: '/api/teams',
-              initial: { division_id: activeDivisionId, color: '#2f6f9f', founded: new Date().getFullYear() },
+              initial: { division_id: activeDivisionId, color: '#38bdf8', founded: new Date().getFullYear() },
               fields: teamFields,
               submit: 'Dodaj drużynę',
               done: 'Dodano drużynę.'

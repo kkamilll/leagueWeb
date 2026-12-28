@@ -10,6 +10,8 @@
     "build:demo": "vite build --mode demo --outDir dist-demo"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sql.js": "^1.17.0"

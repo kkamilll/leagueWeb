@@ -713,7 +713,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
         Number(b.division_id),
         text(b.name, 60),
         String(b.short).trim().toUpperCase().slice(0, 4),
-        sanitizeColor(b.color, '#2f6f9f'),
+        sanitizeColor(b.color, '#38bdf8'),
         text(b.coach, 60),
         text(b.hall, 100),
         toInt(b.founded, new Date().getFullYear(), 1900, 2100),
@@ -725,7 +725,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
     res.status(201).json(db.prepare('SELECT * FROM teams WHERE id = ?').get(info.lastInsertRowid));
   });
 
-  const TEAM_COLORS = ['#2f6f9f', '#d9912b', '#2f8a5b', '#b8322a', '#6b4a86', '#b5476c', '#3b4a7a', '#3f8c88'];
+  const TEAM_COLORS = ['#38bdf8', '#f59e0b', '#10b981', '#ef4444', '#a855f7', '#ec4899', '#6366f1', '#14b8a6'];
 
   // Many teams at once: rows of { name, short, coach, hall }
   app.post('/api/teams/import', requireAdmin, (req, res) => {
@@ -1316,7 +1316,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
         .trim()
         .slice(0, 40),
       sanitizeHttpUrl(website),
-      sanitizeColor(color, '#2f6f9f')
+      sanitizeColor(color, '#38bdf8')
     );
     res.status(201).json(db.prepare('SELECT * FROM sponsors WHERE id = ?').get(info.lastInsertRowid));
   });
@@ -1387,7 +1387,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
       db.prepare(
         `
     INSERT INTO teams (division_id, name, short, color, coach, founded, contact_email, contact_phone)
-    VALUES (?, ?, ?, '#2f6f9f', ?, ?, ?, ?)
+    VALUES (?, ?, ?, '#38bdf8', ?, ?, ?, ?)
   `
       ).run(
         appRow.division_id,
