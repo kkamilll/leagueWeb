@@ -1,10 +1,10 @@
 # LeagueWeb
 
-[![Testy](https://github.com/kkamilll/LeagueWeb/actions/workflows/tests.yml/badge.svg)](https://github.com/kkamilll/LeagueWeb/actions/workflows/tests.yml)
+[![Testy](https://github.com/kkamilll/leagueWeb/actions/workflows/tests.yml/badge.svg)](https://github.com/kkamilll/leagueWeb/actions/workflows/tests.yml)
 
 Strona i panel organizatora dla ligi siatkarskiej: tabele, terminarz, wyniki, play-offy i głosowanie na MVP.
 
-**Demo:** https://kkamilll.github.io/LeagueWeb/
+**Demo:** https://kkamilll.github.io/leagueWeb/
 
 ![LeagueWeb, strona główna](docs/screenshot.png)
 

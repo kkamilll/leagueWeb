@@ -4,7 +4,7 @@
 
 - [x] Połączyć gałąź `panel-organizatora` z `main` i wysłać na GitHub
 - [ ] W ustawieniach repozytorium wybrać Pages → Source → GitHub Actions
-- [ ] Sprawdzić stronę pod adresem https://kkamilll.github.io/LeagueWeb/
+- [ ] Sprawdzić stronę pod adresem https://kkamilll.github.io/leagueWeb/
 
 ## Prawdziwa liga na serwerze
 
