@@ -3,8 +3,8 @@
 ## Demo na GitHub Pages
 
 - [x] Połączyć gałąź `panel-organizatora` z `main` i wysłać na GitHub
-- [ ] W ustawieniach repozytorium wybrać Pages → Source → GitHub Actions
-- [ ] Sprawdzić stronę pod adresem https://kkamilll.github.io/leagueWeb/
+- [x] W ustawieniach repozytorium wybrać Pages → Source → GitHub Actions
+- [x] Sprawdzić stronę pod adresem https://kkamilll.github.io/leagueWeb/
 
 ## Prawdziwa liga na serwerze
 
