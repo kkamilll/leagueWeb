@@ -75,7 +75,7 @@ docker run -d -p 3001:3001 -v league-data:/data \
   -e JWT_SECRET=<losowy-klucz> -e ADMIN_PASSWORD=<silne-haslo> leagueweb
 ```
 
-Bez Dockera: `npm install && npm run build`, potem `npm start`. Krok po kroku: [docs/hosting.md](docs/hosting.md). Plany rozwoju: [TODO.md](TODO.md).
+Bez Dockera: `npm install && npm run build`, potem `npm start`. Krok po kroku: [docs/hosting.md](docs/hosting.md).
 
 ## Bezpieczeństwo
 
@@ -93,6 +93,8 @@ server/schema.js  schemat bazy i dane startowe
 tests/            testy API i bezpieczeństwa
 ```
 
-## Autor
+Plany rozwoju: [TODO.md](TODO.md).
 
-[Kamil](https://github.com/kkamilll)
+## Autor i licencja
+
+[Kamil](https://github.com/kkamilll). Licencja [MIT](LICENSE).
