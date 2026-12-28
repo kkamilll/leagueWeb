@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, formatDatePL, IS_DEMO, relativeDayLabel, setToken } from './api';
+import Icon from './components/Icon';
 import TeamCrest from './components/TeamCrest';
 import MatchCard from './components/MatchCard';
 import { AccountModal, ApplyTeamModal, AuthModal, PlayerModal, TeamModal } from './components/Modals';
@@ -33,6 +34,16 @@ const TAB_PATHS = {
   players: 'zawodnicy',
   admin: 'panel'
 };
+
+const NAV = [
+  ['start', 'Start'],
+  ['standings', 'Tabela'],
+  ['schedule', 'Terminarz'],
+  ['playoffs', 'Play-off'],
+  ['mvp', 'MVP'],
+  ['teams', 'Drużyny'],
+  ['players', 'Zawodnicy']
+];
 
 function tabFromHash() {
   const path = window.location.hash.replace(/^#\/?/, '');
@@ -410,385 +421,306 @@ export default function App() {
         </div>
       )}
 
-      {/* HEADER */}
-      <header className="site-header">
-        <div className="container header-inner">
-          <button className="brand" onClick={() => goToTab('start')}>
-            {league.logo ? (
-              <img className="brand-logo" src={league.logo} alt="" />
-            ) : (
-              <div className="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 36 36" fill="none">
-                  <circle cx="18" cy="18" r="16" stroke="currentColor" strokeWidth="2.5" />
-                  <path
-                    d="M5.5 11.5C11 15 16 15 22 10.5M4 21C11 19 18 20.5 24 27M18 2C17 9 20 16.5 31 20.5"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-            )}
-            <div>
-              <span className="brand-name">{league.name}</span>
-              <span className="brand-season">{activeSeason?.name || league.season}</span>
-            </div>
-          </button>
+      <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+        <button className="brand" onClick={() => goToTab('start')}>
+          {league.logo ? (
+            <img className="brand-logo" src={league.logo} alt="" />
+          ) : (
+            <span className="brand-logo brand-letter" aria-hidden="true">
+              {league.name.trim().charAt(0).toUpperCase()}
+            </span>
+          )}
+          <span className="brand-name">{league.name}</span>
+        </button>
 
-          <nav className={`main-nav ${mobileMenuOpen ? 'open' : ''}`}>
-            {[
-              ['start', 'Start'],
-              ['standings', 'Tabela'],
-              ['schedule', 'Terminarz'],
-              ['playoffs', 'Play-off'],
-              ['mvp', 'MVP'],
-              ['teams', 'Drużyny'],
-              ['players', 'Zawodnicy']
-            ].map(([id, label]) => (
+        <nav className="main-nav" aria-label="Główne menu">
+          {[...NAV, ...(!user || isAdmin ? [['admin', 'Panel']] : [])].map(([id, label]) => (
+            <button
+              key={id}
+              aria-current={tab === id ? 'page' : undefined}
+              className={`nav-btn ${id === 'admin' ? 'nav-admin' : ''}`}
+              onClick={() => (id === 'admin' ? openAdmin('overview') : goToTab(id))}
+            >
+              <Icon name={id} />
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-foot">
+          {user ? (
+            <button
+              className="nav-btn"
+              onClick={() => setAccountModalOpen(true)}
+              aria-label={`Twoje konto: ${user.name}`}
+            >
+              <span className="user-avatar" aria-hidden="true">
+                {(user.name || '?').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="user-name">{user.name}</span>
+            </button>
+          ) : (
+            <button className="nav-btn" onClick={() => setAuthModalOpen(true)}>
+              <Icon name="players" />
+              Zaloguj
+            </button>
+          )}
+          <button
+            className="nav-btn"
+            onClick={() => {
+              const next = theme === 'dark' ? 'light' : 'dark';
+              localStorage.setItem('vpl_theme', next);
+              setTheme(next);
+            }}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+            {theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'}
+          </button>
+        </div>
+      </aside>
+      {mobileMenuOpen && <div className="sidebar-shade" onClick={() => setMobileMenuOpen(false)} />}
+
+      {/* PHONE: bottom bar */}
+      <nav className="bottom-nav" aria-label="Szybkie menu">
+        {NAV.filter(([id]) => ['start', 'standings', 'schedule', 'teams'].includes(id)).map(([id, label]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => goToTab(id)}>
+            <Icon name={id} />
+            {label}
+          </button>
+        ))}
+        <button
+          className="mobile-menu-btn"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          <Icon name={mobileMenuOpen ? 'close' : 'menu'} />
+          Menu
+        </button>
+      </nav>
+
+      <div className="page">
+        {/* DIVISION & SEASON */}
+        <div className="topbar">
+          <div className="division-tabs">
+            {divisions.map((d) => (
               <button
-                key={id}
-                aria-current={tab === id ? 'page' : undefined}
-                className={`nav-btn ${tab === id ? 'active' : ''}`}
-                onClick={() => goToTab(id)}
+                key={d.id}
+                className={activeDivisionId === d.id ? 'active' : ''}
+                aria-pressed={activeDivisionId === d.id}
+                onClick={() => {
+                  setActiveDivisionId(d.id);
+                  setSelectedRound('all');
+                  setScheduleTeamFilter('all');
+                  setPlayerTeamFilter('all');
+                  setSelectedMvpMatchId(null);
+                }}
               >
-                {label}
+                {d.name}
               </button>
             ))}
-            {(!user || isAdmin) && (
-              <button
-                className={`nav-btn nav-btn-accent ${tab === 'admin' ? 'active' : ''}`}
-                onClick={() => openAdmin('overview')}
-              >
-                Panel
-              </button>
-            )}
-          </nav>
-
-          <div className="header-actions">
-            {user ? (
-              <button
-                className="user-chip"
-                onClick={() => setAccountModalOpen(true)}
-                aria-label={`Twoje konto: ${user.name}`}
-              >
-                <span className="user-avatar" aria-hidden="true">
-                  {(user.name || '?').trim().charAt(0).toUpperCase()}
-                </span>
-                <span className="user-name">{user.name}</span>
-              </button>
-            ) : (
-              <button className="btn btn-ghost btn-sm" onClick={() => setAuthModalOpen(true)}>
-                Zaloguj
-              </button>
-            )}
-
-            <button
-              className="icon-btn"
-              onClick={() => {
-                const next = theme === 'dark' ? 'light' : 'dark';
-                localStorage.setItem('vpl_theme', next);
-                setTheme(next);
-              }}
-              title={theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'}
-              aria-label="Zmień motyw"
-            >
-              {theme === 'dark' ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-                </svg>
-              ) : (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                </svg>
-              )}
-            </button>
-
-            <button
-              className="icon-btn mobile-menu-btn"
-              onClick={() => setMobileMenuOpen((o) => !o)}
-              aria-label={mobileMenuOpen ? 'Zamknij menu' : 'Otwórz menu'}
-              aria-expanded={mobileMenuOpen}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              >
-                {mobileMenuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-              </svg>
-            </button>
           </div>
-        </div>
-      </header>
-
-      {/* DIVISION & SEASON SWITCHER BAR */}
-      {divisions.length > 0 && (
-        <div className="division-bar">
-          <div className="container division-bar-inner">
-            <div className="division-tabs">
-              {divisions.map((d) => (
-                <button
-                  key={d.id}
-                  className={`pill-btn ${activeDivisionId === d.id ? 'active' : ''}`}
-                  onClick={() => {
-                    setActiveDivisionId(d.id);
-                    setSelectedRound('all');
-                    setScheduleTeamFilter('all');
-                    setPlayerTeamFilter('all');
-                    setSelectedMvpMatchId(null);
-                  }}
-                >
-                  {d.name}
-                </button>
+          {seasons.length > 0 && (
+            <select
+              className="input-control"
+              aria-label="Wybierz sezon"
+              value={activeSeason?.id || ''}
+              onChange={(e) => changeSeason(Number(e.target.value))}
+            >
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.status === 'archived' ? ' (archiwum)' : s.status === 'planned' ? ' (planowany)' : ''}
+                </option>
               ))}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {seasons.length > 0 && (
-                <select
-                  className="input-control"
-                  style={{ width: 'auto', padding: '0.32rem 0.65rem', fontSize: '0.82rem' }}
-                  aria-label="Wybierz sezon"
-                  value={activeSeason?.id || ''}
-                  onChange={(e) => {
-                    const nextId = Number(e.target.value);
-                    changeSeason(nextId);
-                  }}
-                >
-                  {seasons.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.status === 'active' ? 'Aktywny' : s.status === 'archived' ? 'Archiwum' : 'Planowany'}
-                      )
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          </div>
+            </select>
+          )}
         </div>
-      )}
 
-      {/* MAIN CONTENT */}
-      <main className="main-content">
-        {/* TAB 1: WIZYTÓWKA */}
-        {tab === 'start' && (
-          <>
-            <div className="hero">
-              <div className="container hero-grid">
-                <div>
-                  <h1 className="hero-title">{league.name}</h1>
-                  <p className="hero-subtitle">{league.subtitle}</p>
-                  <div className="hero-cta">
-                    <button className="btn btn-primary" onClick={() => goToTab('schedule')}>
-                      Zobacz terminarz
-                    </button>
-                    <button className="btn btn-ghost" onClick={() => setApplyModalOpen(true)}>
-                      Zgłoś drużynę
-                    </button>
-                  </div>
-                </div>
-
-                {nextMatch && (
-                  <section
-                    className="next-match"
-                    aria-label={nextMatch.status === 'finished' ? 'Ostatni mecz' : 'Najbliższy mecz'}
-                  >
-                    <div className="next-match-head">
-                      <strong>{nextMatch.status === 'finished' ? 'Ostatni mecz' : 'Najbliższy mecz'}</strong>
-                      <span>
-                        Kolejka {nextMatch.round}
-                        {nextMatch.status !== 'finished' && ` · ${relativeDayLabel(nextMatch.date)}`}
-                      </span>
-                    </div>
-                    <div className="next-match-teams">
-                      <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.homeId)}>
-                        <TeamCrest team={teamsById[nextMatch.homeId]} size="xl" />
-                        <span>{teamsById[nextMatch.homeId]?.name}</span>
-                      </button>
-                      <span className="next-match-score">
-                        {nextMatch.status === 'finished'
-                          ? `${nextMatch.score.home}:${nextMatch.score.away}`
-                          : nextMatch.time}
-                      </span>
-                      <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.awayId)}>
-                        <TeamCrest team={teamsById[nextMatch.awayId]} size="xl" />
-                        <span>{teamsById[nextMatch.awayId]?.name}</span>
-                      </button>
-                    </div>
-                    <div className="next-match-meta">
-                      <span>{formatDatePL(nextMatch.date)}</span>
-                      <span>{nextMatch.hall}</span>
-                    </div>
-                  </section>
-                )}
-              </div>
-            </div>
-
+        {/* MAIN CONTENT */}
+        <main className="main-content">
+          {/* TAB 1: START */}
+          {tab === 'start' && (
             <div className="container section-stack">
-              {/* Upcoming Round */}
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h2>{nextRoundNum ? `Kolejka ${nextRoundNum}` : 'Nadchodzące mecze'}</h2>
-                  </div>
-                  <button className="link-btn" onClick={() => goToTab('schedule')}>
-                    Wszystkie kolejki
-                  </button>
+              <div className="page-head">
+                <div>
+                  <h1>{league.name}</h1>
+                  {league.subtitle && <p className="muted">{league.subtitle}</p>}
                 </div>
-                <div className="match-grid">
-                  {upcomingRoundMatches.length > 0 ? (
-                    upcomingRoundMatches.map((m) => (
-                      <MatchCard
-                        key={m.id}
-                        match={m}
-                        teamsById={teamsById}
-                        playersById={playersById}
-                        isAdmin={isAdmin}
-                        onOpenTeam={setModalTeamId}
-                        onOpenPlayer={setModalPlayerId}
-                        onVoteMatch={openVote}
-                        onEditMatch={openAdminMatch}
-                      />
-                    ))
-                  ) : (
-                    <p className="muted">Nie ma zaplanowanych meczów.</p>
-                  )}
-                </div>
+                <button className="btn btn-ghost" onClick={() => setApplyModalOpen(true)}>
+                  Zgłoś drużynę
+                </button>
               </div>
 
-              {/* Mini Standings + MVP Leaders */}
-              <div className="overview-grid">
-                <div className="card">
-                  <div className="card-header">
-                    <div>
-                      <h2>Czołówka tabeli</h2>
-                    </div>
-                    <button className="link-btn" onClick={() => goToTab('standings')}>
-                      Pełna tabela
+              {nextMatch && (
+                <section className="next-match">
+                  <div className="next-match-head">
+                    <strong>{nextMatch.status === 'finished' ? 'Ostatni mecz' : 'Najbliższy mecz'}</strong>
+                    <span>
+                      Kolejka {nextMatch.round}
+                      {nextMatch.status !== 'finished' && ` · ${relativeDayLabel(nextMatch.date)}`}
+                    </span>
+                  </div>
+                  <div className="next-match-teams">
+                    <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.homeId)}>
+                      <span>{teamsById[nextMatch.homeId]?.name}</span>
+                      <TeamCrest team={teamsById[nextMatch.homeId]} size="xl" />
+                    </button>
+                    <span className="next-match-score">
+                      {nextMatch.status === 'finished'
+                        ? `${nextMatch.score.home}:${nextMatch.score.away}`
+                        : nextMatch.time}
+                    </span>
+                    <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.awayId)}>
+                      <TeamCrest team={teamsById[nextMatch.awayId]} size="xl" />
+                      <span>{teamsById[nextMatch.awayId]?.name}</span>
                     </button>
                   </div>
-                  <div className="table-responsive">
-                    <table className="simple-table clickable-rows">
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>Drużyna</th>
-                          <th>M</th>
-                          <th>Pkt</th>
-                          <th>Sety</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {standings.slice(0, 5).map((row, idx) => (
-                          <tr
-                            key={row.team.id}
-                            className={idx < 3 && row.played > 0 ? `top-${idx + 1}` : ''}
-                            {...pressable(() => setModalTeamId(row.team.id))}
-                          >
-                            <td className="pos-cell">{idx + 1}</td>
-                            <td>
-                              <div className="team-cell">
-                                <TeamCrest team={row.team} size="sm" />
-                                <span>{row.team.name}</span>
-                              </div>
-                            </td>
-                            <td>{row.played}</td>
-                            <td className="pts-cell">{row.points}</td>
-                            <td>
-                              {row.setsWon}:{row.setsLost}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="next-match-meta">
+                    {[formatDatePL(nextMatch.date), nextMatch.hall].filter(Boolean).join(' · ')}
+                  </div>
+                </section>
+              )}
+
+              <div className="home-grid">
+                <div className="home-col">
+                  <div className="card">
+                    <div className="card-header">
+                      <div>
+                        <h2>{nextRoundNum ? `Kolejka ${nextRoundNum}` : 'Nadchodzące mecze'}</h2>
+                      </div>
+                      <button className="link-btn" onClick={() => goToTab('schedule')}>
+                        Wszystkie kolejki
+                      </button>
+                    </div>
+                    <div className="match-grid">
+                      {upcomingRoundMatches.length > 0 ? (
+                        upcomingRoundMatches.map((m) => (
+                          <MatchCard
+                            key={m.id}
+                            match={m}
+                            teamsById={teamsById}
+                            playersById={playersById}
+                            isAdmin={isAdmin}
+                            onOpenTeam={setModalTeamId}
+                            onOpenPlayer={setModalPlayerId}
+                            onVoteMatch={openVote}
+                            onEditMatch={openAdminMatch}
+                          />
+                        ))
+                      ) : (
+                        <p className="muted">Nie ma zaplanowanych meczów.</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="card">
+                    <div className="card-header">
+                      <div>
+                        <h2>Ostatnie wyniki</h2>
+                      </div>
+                      <button className="link-btn" onClick={() => goToTab('schedule')}>
+                        Pełny terminarz
+                      </button>
+                    </div>
+                    <div className="match-grid">
+                      {recentMatches.length === 0 && (
+                        <p className="muted">Nie rozegrano jeszcze żadnego meczu w tej dywizji.</p>
+                      )}
+                      {recentMatches.map((m) => (
+                        <MatchCard
+                          key={m.id}
+                          match={m}
+                          teamsById={teamsById}
+                          playersById={playersById}
+                          isAdmin={isAdmin}
+                          onOpenTeam={setModalTeamId}
+                          onOpenPlayer={setModalPlayerId}
+                          onVoteMatch={openVote}
+                          onEditMatch={openAdminMatch}
+                          onShareMatch={handleShareMatch}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
-
-                <div className="card">
-                  <div className="card-header">
-                    <div>
-                      <h2>Ranking MVP</h2>
+                <div className="home-col">
+                  <div className="card">
+                    <div className="card-header">
+                      <div>
+                        <h2>Czołówka tabeli</h2>
+                      </div>
+                      <button className="link-btn" onClick={() => goToTab('standings')}>
+                        Pełna tabela
+                      </button>
                     </div>
-                    <button className="link-btn" onClick={() => goToTab('mvp')}>
-                      Głosuj na MVP
-                    </button>
+                    <div className="table-responsive">
+                      <table className="simple-table clickable-rows">
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>Drużyna</th>
+                            <th>M</th>
+                            <th>Pkt</th>
+                            <th>Sety</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {standings.slice(0, 5).map((row, idx) => (
+                            <tr
+                              key={row.team.id}
+                              className={idx < 3 && row.played > 0 ? `top-${idx + 1}` : ''}
+                              {...pressable(() => setModalTeamId(row.team.id))}
+                            >
+                              <td className="pos-cell">{idx + 1}</td>
+                              <td>
+                                <div className="team-cell">
+                                  <TeamCrest team={row.team} size="sm" />
+                                  <span>{row.team.name}</span>
+                                </div>
+                              </td>
+                              <td>{row.played}</td>
+                              <td className="pts-cell">{row.points}</td>
+                              <td>
+                                {row.setsWon}:{row.setsLost}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <div className="mini-mvp-list">
-                    {rankedPlayers.slice(0, 4).map((p, idx) => (
-                      <div key={p.id} className="mini-mvp-row" {...pressable(() => setModalPlayerId(p.id))}>
-                        <div className="candidate-info">
-                          <span className={`badge ${idx === 0 ? 'badge-gold' : 'badge-muted'}`}>#{idx + 1}</span>
-                          <TeamCrest team={p.team} size="sm" />
-                          <div>
-                            <div className="candidate-name">{p.name}</div>
-                            <div className="candidate-sub">
-                              {[p.team?.name, p.position].filter(Boolean).join(' · ')}
+                  <div className="card">
+                    <div className="card-header">
+                      <div>
+                        <h2>Ranking MVP</h2>
+                      </div>
+                      <button className="link-btn" onClick={() => goToTab('mvp')}>
+                        Głosuj na MVP
+                      </button>
+                    </div>
+                    <div className="mini-mvp-list">
+                      {rankedPlayers.slice(0, 4).map((p, idx) => (
+                        <div key={p.id} className="mini-mvp-row" {...pressable(() => setModalPlayerId(p.id))}>
+                          <div className="candidate-info">
+                            <span className={`badge ${idx === 0 ? 'badge-gold' : 'badge-muted'}`}>#{idx + 1}</span>
+                            <TeamCrest team={p.team} size="sm" />
+                            <div>
+                              <div className="candidate-name">{p.name}</div>
+                              <div className="candidate-sub">
+                                {[p.team?.name, p.position].filter(Boolean).join(' · ')}
+                              </div>
                             </div>
                           </div>
+                          <div className="vote-stats">
+                            <div className="vote-pct">{p.mvpAwards} MVP</div>
+                            <div className="vote-cnt">{p.fanVotes} gł.</div>
+                          </div>
                         </div>
-                        <div className="vote-stats">
-                          <div className="vote-pct">{p.mvpAwards} MVP</div>
-                          <div className="vote-cnt">{p.fanVotes} gł.</div>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Recent Matches */}
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h2>Ostatnie wyniki</h2>
-                  </div>
-                  <button className="link-btn" onClick={() => goToTab('schedule')}>
-                    Pełny terminarz
-                  </button>
-                </div>
-                <div className="match-grid">
-                  {recentMatches.length === 0 && (
-                    <p className="muted">Nie rozegrano jeszcze żadnego meczu w tej dywizji.</p>
-                  )}
-                  {recentMatches.map((m) => (
-                    <MatchCard
-                      key={m.id}
-                      match={m}
-                      teamsById={teamsById}
-                      playersById={playersById}
-                      isAdmin={isAdmin}
-                      onOpenTeam={setModalTeamId}
-                      onOpenPlayer={setModalPlayerId}
-                      onVoteMatch={openVote}
-                      onEditMatch={openAdminMatch}
-                      onShareMatch={handleShareMatch}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* News / Announcements */}
               {news.length > 0 && (
                 <div className="card">
                   <div className="card-header">
@@ -812,8 +744,6 @@ export default function App() {
                   </div>
                 </div>
               )}
-
-              {/* Sponsors Strip */}
               {sponsors.length > 0 && (
                 <div className="card">
                   <div className="card-header">
@@ -848,7 +778,6 @@ export default function App() {
                   </div>
                 </div>
               )}
-
               {league.rules && (
                 <details className="card fold">
                   <summary>Regulamin ligi</summary>
@@ -909,527 +838,501 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </>
-        )}
+          )}
 
-        {/* TAB 2: TABELA */}
-        {tab === 'standings' && (
-          <div className="container section-stack">
-            <div className="page-head">
-              <div>
-                <h1>Tabela</h1>
-              </div>
-              <div className="form-actions">
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    exportFile(
-                      () =>
-                        downloadStandingsGraphic({
-                          league: seasonLeague,
-                          divisionName: activeDivisionName,
-                          standings
-                        }),
-                      'Pobrano grafikę tabeli.'
-                    );
-                  }}
-                >
-                  Pobierz grafikę
-                </button>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => {
-                    downloadStandingsCsv(activeDivisionName, standings);
-                    notify('Pobrano plik CSV.');
-                  }}
-                >
-                  Eksport CSV
-                </button>
-                {isAdmin && (
-                  <button className="btn btn-primary" onClick={() => openAdmin('results')}>
-                    Wpisz wynik meczu
+          {/* TAB 2: TABELA */}
+          {tab === 'standings' && (
+            <div className="container section-stack">
+              <div className="page-head">
+                <div>
+                  <h1>Tabela</h1>
+                </div>
+                <div className="form-actions">
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      exportFile(
+                        () =>
+                          downloadStandingsGraphic({
+                            league: seasonLeague,
+                            divisionName: activeDivisionName,
+                            standings
+                          }),
+                        'Pobrano grafikę tabeli.'
+                      );
+                    }}
+                  >
+                    Pobierz grafikę
                   </button>
+                  <button
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      downloadStandingsCsv(activeDivisionName, standings);
+                      notify('Pobrano plik CSV.');
+                    }}
+                  >
+                    Eksport CSV
+                  </button>
+                  {isAdmin && (
+                    <button className="btn btn-primary" onClick={() => openAdmin('results')}>
+                      Wpisz wynik meczu
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {standings.length === 0 && <p className="muted">Tabela pojawi się po dodaniu drużyn.</p>}
+              <div className="card table-card" hidden={standings.length === 0}>
+                <div className="table-responsive">
+                  <table className="standings-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Drużyna</th>
+                        <th>M</th>
+                        <th>Pkt</th>
+                        <th>Z</th>
+                        <th>P</th>
+                        <th>Sety</th>
+                        <th title="Stosunek setów">Stosunek</th>
+                        <th>Małe punkty</th>
+                        <th>Forma</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {standings.map((row, idx) => {
+                        const pos = idx + 1;
+                        const isPlayoff = pos <= playoffSpots;
+                        const isRelegation = showRelegation && pos > standings.length - relegationSpots;
+                        const ratio =
+                          row.setsLost === 0
+                            ? row.setsWon > 0
+                              ? 'max'
+                              : '0.00'
+                            : (row.setsWon / row.setsLost).toFixed(2);
+                        return (
+                          <tr
+                            key={row.team.id}
+                            className={pos <= 3 && row.played > 0 ? `top-${pos}` : ''}
+                            {...pressable(() => setModalTeamId(row.team.id))}
+                          >
+                            <td className="pos-cell">
+                              {isPlayoff && <span className="zone-bar zone-playoff" />}
+                              {!isPlayoff && isRelegation && <span className="zone-bar zone-relegation" />}
+                              {pos}
+                            </td>
+                            <td>
+                              <div className="team-cell">
+                                <TeamCrest team={row.team} />
+                                <span>{row.team.name}</span>
+                              </div>
+                            </td>
+                            <td>{row.played}</td>
+                            <td className="pts-cell">
+                              {row.points}
+                              {row.adjustment !== 0 && <sup>*</sup>}
+                            </td>
+                            <td>{row.wins}</td>
+                            <td>{row.losses}</td>
+                            <td>
+                              {row.setsWon}:{row.setsLost}
+                            </td>
+                            <td>{ratio}</td>
+                            <td>
+                              {row.ptsWon}:{row.ptsLost}
+                            </td>
+                            <td>
+                              <div className="form-pills">
+                                {row.form.slice(-5).map((f, i) => (
+                                  <span key={i} className={`form-pill ${f === 'W' ? 'form-w' : 'form-l'}`}>
+                                    {f === 'W' ? 'Z' : 'P'}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="table-legend">
+                  {playoffSpots > 0 && (
+                    <span className="legend-item">
+                      <span className="zone-dot zone-playoff" /> Play-off
+                    </span>
+                  )}
+                  {showRelegation && (
+                    <span className="legend-item">
+                      <span className="zone-dot zone-relegation" /> Strefa spadkowa
+                    </span>
+                  )}
+                  <span className="legend-tip">Kliknij drużynę, aby zobaczyć skład i mecze.</span>
+                </div>
+                {divAdjustments.length > 0 && (
+                  <ul className="adjustment-notes">
+                    {divAdjustments.map((a) => (
+                      <li key={a.id}>
+                        * {teamsById[a.team_id]?.name}: {a.points > 0 ? `+${a.points}` : a.points} pkt. {a.reason}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             </div>
+          )}
 
-            {standings.length === 0 && <p className="muted">Tabela pojawi się po dodaniu drużyn.</p>}
-            <div className="card table-card" hidden={standings.length === 0}>
-              <div className="table-responsive">
-                <table className="standings-table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Drużyna</th>
-                      <th>M</th>
-                      <th>Pkt</th>
-                      <th>Z</th>
-                      <th>P</th>
-                      <th>Sety</th>
-                      <th title="Stosunek setów">Stosunek</th>
-                      <th>Małe punkty</th>
-                      <th>Forma</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {standings.map((row, idx) => {
-                      const pos = idx + 1;
-                      const isPlayoff = pos <= playoffSpots;
-                      const isRelegation = showRelegation && pos > standings.length - relegationSpots;
-                      const ratio =
-                        row.setsLost === 0
-                          ? row.setsWon > 0
-                            ? 'max'
-                            : '0.00'
-                          : (row.setsWon / row.setsLost).toFixed(2);
-                      return (
-                        <tr
-                          key={row.team.id}
-                          className={pos <= 3 && row.played > 0 ? `top-${pos}` : ''}
-                          {...pressable(() => setModalTeamId(row.team.id))}
-                        >
-                          <td className="pos-cell">
-                            {isPlayoff && <span className="zone-bar zone-playoff" />}
-                            {!isPlayoff && isRelegation && <span className="zone-bar zone-relegation" />}
-                            {pos}
+          {/* TAB 3: KOLEJKI & WYNIKI */}
+          {tab === 'schedule' && (
+            <div className="container section-stack">
+              <div className="page-head">
+                <div>
+                  <h1>Terminarz i wyniki</h1>
+                </div>
+                {isAdmin && (
+                  <button className="btn btn-primary" onClick={() => openAdmin('schedule')}>
+                    Dodaj mecz
+                  </button>
+                )}
+              </div>
+
+              <div className="filter-bar card">
+                <div className="round-pills">
+                  <button
+                    className={`pill-btn ${selectedRound === 'all' ? 'active' : ''}`}
+                    onClick={() => setSelectedRound('all')}
+                  >
+                    Wszystkie kolejki
+                  </button>
+                  {rounds.map((r) => (
+                    <button
+                      key={r}
+                      className={`pill-btn ${String(selectedRound) === String(r) ? 'active' : ''}`}
+                      onClick={() => setSelectedRound(String(r))}
+                    >
+                      Kolejka {r}
+                    </button>
+                  ))}
+                </div>
+                <div className="filter-controls">
+                  <select
+                    className="input-control"
+                    aria-label="Drużyna"
+                    value={scheduleTeamFilter}
+                    onChange={(e) => setScheduleTeamFilter(e.target.value)}
+                  >
+                    <option value="all">Wszystkie drużyny</option>
+                    {divTeams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="input-control"
+                    aria-label="Status meczu"
+                    value={scheduleStatusFilter}
+                    onChange={(e) => setScheduleStatusFilter(e.target.value)}
+                  >
+                    <option value="all">Wszystkie mecze</option>
+                    <option value="scheduled">Nadchodzące</option>
+                    <option value="finished">Rozegrane</option>
+                    <option value="postponed">Przełożone</option>
+                  </select>
+                </div>
+              </div>
+
+              {Object.keys(groupedSchedule).length === 0 ? (
+                <div className="card">
+                  <p className="muted">Brak meczów spełniających wybrane kryteria.</p>
+                </div>
+              ) : (
+                Object.keys(groupedSchedule)
+                  .map(Number)
+                  .sort((a, b) => a - b)
+                  .map((r) => {
+                    const list = groupedSchedule[r];
+                    const doneCount = list.filter((m) => m.status === 'finished').length;
+                    return (
+                      <div className="card" key={r}>
+                        <div className="card-header">
+                          <h2>Kolejka {r}</h2>
+                          <span className={`badge ${doneCount === list.length ? 'badge-win' : 'badge-accent'}`}>
+                            {doneCount === list.length ? 'Zakończona' : `${doneCount}/${list.length} rozegranych`}
+                          </span>
+                        </div>
+                        <div className="match-grid">
+                          {list.map((m) => (
+                            <MatchCard
+                              key={m.id}
+                              match={m}
+                              teamsById={teamsById}
+                              playersById={playersById}
+                              isAdmin={isAdmin}
+                              onOpenTeam={setModalTeamId}
+                              onOpenPlayer={setModalPlayerId}
+                              onVoteMatch={openVote}
+                              onEditMatch={openAdminMatch}
+                              onShareMatch={handleShareMatch}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          )}
+
+          {/* TAB 3.5: PLAY-OFF */}
+          {tab === 'playoffs' && (
+            <PlayoffPage
+              seasonId={activeSeason?.id}
+              divisionId={activeDivisionId}
+              divisionName={activeDivisionName}
+              playoffs={playoffs}
+              teamsById={teamsById}
+              isAdmin={isAdmin}
+              onRefresh={() => loadBootstrap(activeSeason?.id)}
+              notify={notify}
+            />
+          )}
+
+          {/* TAB 4: MVP */}
+          {tab === 'mvp' && (
+            <MvpPage
+              matches={divMatches}
+              players={divPlayers}
+              teamsById={teamsById}
+              playersById={playersById}
+              mvpVotes={mvpVotes}
+              userVotes={userVotes}
+              rankedPlayers={rankedPlayers}
+              selectedMatchId={selectedMvpMatchId}
+              onSelectMatch={setSelectedMvpMatchId}
+              onCastVote={handleCastVote}
+              onOpenPlayer={setModalPlayerId}
+            />
+          )}
+
+          {/* TAB 5: DRUŻYNY */}
+          {tab === 'teams' && (
+            <div className="container section-stack">
+              <div className="page-head">
+                <div>
+                  <h1>Drużyny</h1>
+                </div>
+                <div className="form-actions">
+                  <button className="btn btn-secondary" onClick={() => setApplyModalOpen(true)}>
+                    Zgłoś nową drużynę
+                  </button>
+                  {isAdmin && (
+                    <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
+                      Dodaj drużynę
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {divTeams.length === 0 && <p className="muted">W tej dywizji nie ma jeszcze drużyn.</p>}
+              <div className="teams-grid">
+                {divTeams.map((t) => {
+                  const idx = standings.findIndex((r) => r.team.id === t.id);
+                  const st = standings[idx];
+                  const rosterCount = divPlayers.filter((p) => p.team_id === t.id).length;
+                  return (
+                    <article key={t.id} className="team-card" {...pressable(() => setModalTeamId(t.id))}>
+                      <div className="team-card-head">
+                        <TeamCrest team={t} size="lg" />
+                        <div>
+                          <h3>{t.name}</h3>
+                          <div className="muted" style={{ fontSize: '0.82rem' }}>
+                            Trener: {t.coach || '—'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="team-card-stats">
+                        <div>
+                          <div className="team-stat-val">#{idx >= 0 ? idx + 1 : '-'}</div>
+                          <div className="team-stat-lbl">Miejsce</div>
+                        </div>
+                        <div>
+                          <div className="team-stat-val">{st?.points ?? 0}</div>
+                          <div className="team-stat-lbl">Punktów</div>
+                        </div>
+                        <div>
+                          <div className="team-stat-val">
+                            {st?.wins ?? 0}-{st?.losses ?? 0}
+                          </div>
+                          <div className="team-stat-lbl">Bilans Z-P</div>
+                        </div>
+                      </div>
+                      <div className="muted" style={{ fontSize: '0.82rem' }}>
+                        <div>
+                          <strong>Hala:</strong> {t.hall || '—'}
+                        </div>
+                        <div>
+                          <strong>Skład:</strong> {rosterCount} zawodników
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: ZAWODNICY */}
+          {tab === 'players' && (
+            <div className="container section-stack">
+              <div className="page-head">
+                <div>
+                  <h1>Zawodnicy</h1>
+                </div>
+                {isAdmin && (
+                  <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
+                    Dodaj zawodnika
+                  </button>
+                )}
+              </div>
+
+              <div className="filter-bar card">
+                <input
+                  type="search"
+                  className="input-control search-input"
+                  placeholder="Szukaj zawodnika"
+                  aria-label="Szukaj zawodnika"
+                  value={playerSearch}
+                  onChange={(e) => setPlayerSearch(e.target.value)}
+                />
+                <div className="filter-controls">
+                  <select
+                    className="input-control"
+                    aria-label="Drużyna"
+                    value={playerTeamFilter}
+                    onChange={(e) => setPlayerTeamFilter(e.target.value)}
+                  >
+                    <option value="all">Wszystkie drużyny</option>
+                    {divTeams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="input-control"
+                    aria-label="Pozycja"
+                    value={playerPosFilter}
+                    onChange={(e) => setPlayerPosFilter(e.target.value)}
+                  >
+                    <option value="all">Wszystkie pozycje</option>
+                    <option value="Atakujący">Atakujący</option>
+                    <option value="Przyjmujący">Przyjmujący</option>
+                    <option value="Środkowy">Środkowy</option>
+                    <option value="Rozgrywający">Rozgrywający</option>
+                    <option value="Libero">Libero</option>
+                  </select>
+                  <select
+                    className="input-control"
+                    aria-label="Sortowanie"
+                    value={playerSort}
+                    onChange={(e) => setPlayerSort(e.target.value)}
+                  >
+                    <option value="mvp">MVP i głosy</option>
+                    <option value="points">Punkty</option>
+                    <option value="aces">Asy serwisowe</option>
+                    <option value="blocks">Bloki</option>
+                    <option value="name">Alfabetycznie</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="card table-card">
+                <div className="table-responsive">
+                  <table className="simple-table clickable-rows">
+                    <thead>
+                      <tr>
+                        <th>Nr</th>
+                        <th>Zawodnik</th>
+                        <th>Drużyna</th>
+                        <th>Pozycja</th>
+                        <th>Wzrost</th>
+                        <th>Pkt</th>
+                        <th>Asy</th>
+                        <th>Bloki</th>
+                        <th>MVP</th>
+                        <th>Głosy</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredPlayers.map((p) => (
+                        <tr key={p.id} {...pressable(() => setModalPlayerId(p.id))}>
+                          <td>
+                            <strong>#{p.number}</strong>
+                          </td>
+                          <td>
+                            <strong>{p.name}</strong>
                           </td>
                           <td>
                             <div className="team-cell">
-                              <TeamCrest team={row.team} />
-                              <span>{row.team.name}</span>
+                              <TeamCrest team={p.team} size="sm" />
+                              <span>{p.team?.name}</span>
                             </div>
                           </td>
-                          <td>{row.played}</td>
-                          <td className="pts-cell">
-                            {row.points}
-                            {row.adjustment !== 0 && <sup>*</sup>}
-                          </td>
-                          <td>{row.wins}</td>
-                          <td>{row.losses}</td>
+                          <td>{p.position ? <span className="badge badge-muted">{p.position}</span> : '—'}</td>
+                          <td>{p.height ? `${p.height} cm` : '—'}</td>
                           <td>
-                            {row.setsWon}:{row.setsLost}
+                            <strong>{p.points}</strong>
                           </td>
-                          <td>{ratio}</td>
-                          <td>
-                            {row.ptsWon}:{row.ptsLost}
-                          </td>
-                          <td>
-                            <div className="form-pills">
-                              {row.form.slice(-5).map((f, i) => (
-                                <span key={i} className={`form-pill ${f === 'W' ? 'form-w' : 'form-l'}`}>
-                                  {f === 'W' ? 'Z' : 'P'}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
+                          <td>{p.aces}</td>
+                          <td>{p.blocks}</td>
+                          <td>{p.mvpAwards > 0 ? <span className="badge badge-gold">★ {p.mvpAwards}</span> : '0'}</td>
+                          <td>{p.fanVotes}</td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-legend">
-                {playoffSpots > 0 && (
-                  <span className="legend-item">
-                    <span className="zone-dot zone-playoff" /> Play-off
-                  </span>
-                )}
-                {showRelegation && (
-                  <span className="legend-item">
-                    <span className="zone-dot zone-relegation" /> Strefa spadkowa
-                  </span>
-                )}
-                <span className="legend-tip">Kliknij drużynę, aby zobaczyć skład i mecze.</span>
-              </div>
-              {divAdjustments.length > 0 && (
-                <ul className="adjustment-notes">
-                  {divAdjustments.map((a) => (
-                    <li key={a.id}>
-                      * {teamsById[a.team_id]?.name}: {a.points > 0 ? `+${a.points}` : a.points} pkt. {a.reason}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: KOLEJKI & WYNIKI */}
-        {tab === 'schedule' && (
-          <div className="container section-stack">
-            <div className="page-head">
-              <div>
-                <h1>Terminarz i wyniki</h1>
-              </div>
-              {isAdmin && (
-                <button className="btn btn-primary" onClick={() => openAdmin('schedule')}>
-                  Dodaj mecz
-                </button>
-              )}
-            </div>
-
-            <div className="filter-bar card">
-              <div className="round-pills">
-                <button
-                  className={`pill-btn ${selectedRound === 'all' ? 'active' : ''}`}
-                  onClick={() => setSelectedRound('all')}
-                >
-                  Wszystkie kolejki
-                </button>
-                {rounds.map((r) => (
-                  <button
-                    key={r}
-                    className={`pill-btn ${String(selectedRound) === String(r) ? 'active' : ''}`}
-                    onClick={() => setSelectedRound(String(r))}
-                  >
-                    Kolejka {r}
-                  </button>
-                ))}
-              </div>
-              <div className="filter-controls">
-                <select
-                  className="input-control"
-                  aria-label="Drużyna"
-                  value={scheduleTeamFilter}
-                  onChange={(e) => setScheduleTeamFilter(e.target.value)}
-                >
-                  <option value="all">Wszystkie drużyny</option>
-                  {divTeams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="input-control"
-                  aria-label="Status meczu"
-                  value={scheduleStatusFilter}
-                  onChange={(e) => setScheduleStatusFilter(e.target.value)}
-                >
-                  <option value="all">Wszystkie mecze</option>
-                  <option value="scheduled">Nadchodzące</option>
-                  <option value="finished">Rozegrane</option>
-                  <option value="postponed">Przełożone</option>
-                </select>
-              </div>
-            </div>
-
-            {Object.keys(groupedSchedule).length === 0 ? (
-              <div className="card">
-                <p className="muted">Brak meczów spełniających wybrane kryteria.</p>
-              </div>
-            ) : (
-              Object.keys(groupedSchedule)
-                .map(Number)
-                .sort((a, b) => a - b)
-                .map((r) => {
-                  const list = groupedSchedule[r];
-                  const doneCount = list.filter((m) => m.status === 'finished').length;
-                  return (
-                    <div className="card" key={r}>
-                      <div
-                        className="card-header"
-                        style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.6rem' }}
-                      >
-                        <h2>Kolejka {r}</h2>
-                        <span className={`badge ${doneCount === list.length ? 'badge-win' : 'badge-accent'}`}>
-                          {doneCount === list.length ? 'Zakończona' : `${doneCount}/${list.length} rozegranych`}
-                        </span>
-                      </div>
-                      <div className="match-grid">
-                        {list.map((m) => (
-                          <MatchCard
-                            key={m.id}
-                            match={m}
-                            teamsById={teamsById}
-                            playersById={playersById}
-                            isAdmin={isAdmin}
-                            onOpenTeam={setModalTeamId}
-                            onOpenPlayer={setModalPlayerId}
-                            onVoteMatch={openVote}
-                            onEditMatch={openAdminMatch}
-                            onShareMatch={handleShareMatch}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })
-            )}
-          </div>
-        )}
-
-        {/* TAB 3.5: PLAY-OFF */}
-        {tab === 'playoffs' && (
-          <PlayoffPage
-            seasonId={activeSeason?.id}
-            divisionId={activeDivisionId}
-            divisionName={activeDivisionName}
-            playoffs={playoffs}
-            teamsById={teamsById}
-            isAdmin={isAdmin}
-            onRefresh={() => loadBootstrap(activeSeason?.id)}
-            notify={notify}
-          />
-        )}
-
-        {/* TAB 4: MVP */}
-        {tab === 'mvp' && (
-          <MvpPage
-            matches={divMatches}
-            players={divPlayers}
-            teamsById={teamsById}
-            playersById={playersById}
-            mvpVotes={mvpVotes}
-            userVotes={userVotes}
-            rankedPlayers={rankedPlayers}
-            selectedMatchId={selectedMvpMatchId}
-            onSelectMatch={setSelectedMvpMatchId}
-            onCastVote={handleCastVote}
-            onOpenPlayer={setModalPlayerId}
-          />
-        )}
-
-        {/* TAB 5: DRUŻYNY */}
-        {tab === 'teams' && (
-          <div className="container section-stack">
-            <div className="page-head">
-              <div>
-                <h1>Drużyny</h1>
-              </div>
-              <div className="form-actions">
-                <button className="btn btn-secondary" onClick={() => setApplyModalOpen(true)}>
-                  Zgłoś nową drużynę
-                </button>
-                {isAdmin && (
-                  <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
-                    Dodaj drużynę
-                  </button>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {filteredPlayers.length === 0 && (
+                  <p className="muted empty-note">Brak zawodników spełniających kryteria.</p>
                 )}
               </div>
             </div>
+          )}
 
-            {divTeams.length === 0 && <p className="muted">W tej dywizji nie ma jeszcze drużyn.</p>}
-            <div className="teams-grid">
-              {divTeams.map((t) => {
-                const idx = standings.findIndex((r) => r.team.id === t.id);
-                const st = standings[idx];
-                const rosterCount = divPlayers.filter((p) => p.team_id === t.id).length;
-                return (
-                  <article key={t.id} className="team-card" {...pressable(() => setModalTeamId(t.id))}>
-                    <div className="team-card-head">
-                      <TeamCrest team={t} size="lg" />
-                      <div>
-                        <h3>{t.name}</h3>
-                        <div className="muted" style={{ fontSize: '0.82rem' }}>
-                          Trener: {t.coach || '—'}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="team-card-stats">
-                      <div>
-                        <div className="team-stat-val">#{idx >= 0 ? idx + 1 : '-'}</div>
-                        <div className="team-stat-lbl">Miejsce</div>
-                      </div>
-                      <div>
-                        <div className="team-stat-val">{st?.points ?? 0}</div>
-                        <div className="team-stat-lbl">Punktów</div>
-                      </div>
-                      <div>
-                        <div className="team-stat-val">
-                          {st?.wins ?? 0}-{st?.losses ?? 0}
-                        </div>
-                        <div className="team-stat-lbl">Bilans Z-P</div>
-                      </div>
-                    </div>
-                    <div className="muted" style={{ fontSize: '0.82rem' }}>
-                      <div>
-                        <strong>Hala:</strong> {t.hall || '—'}
-                      </div>
-                      <div>
-                        <strong>Skład:</strong> {rosterCount} zawodników
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        )}
+          {/* TAB 7: PANEL ORGANIZATORA */}
+          {tab === 'admin' && isAdmin && (
+            <AdminPage
+              data={data}
+              user={user}
+              activeSeason={activeSeason}
+              activeDivisionId={activeDivisionId}
+              teamsById={teamsById}
+              initialMatchId={adminEditMatchId}
+              initialSection={adminSection}
+              onSelectSeason={changeSeason}
+              onNewLeague={() => {
+                seasonIdRef.current = null;
+                return changeSeason(null);
+              }}
+              onRefresh={() => loadBootstrap()}
+              notify={notify}
+            />
+          )}
+        </main>
 
-        {/* TAB 6: ZAWODNICY */}
-        {tab === 'players' && (
-          <div className="container section-stack">
-            <div className="page-head">
-              <div>
-                <h1>Zawodnicy</h1>
-              </div>
-              {isAdmin && (
-                <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
-                  Dodaj zawodnika
-                </button>
-              )}
-            </div>
-
-            <div className="filter-bar card">
-              <input
-                type="search"
-                className="input-control search-input"
-                placeholder="Szukaj zawodnika"
-                aria-label="Szukaj zawodnika"
-                value={playerSearch}
-                onChange={(e) => setPlayerSearch(e.target.value)}
-              />
-              <div className="filter-controls">
-                <select
-                  className="input-control"
-                  aria-label="Drużyna"
-                  value={playerTeamFilter}
-                  onChange={(e) => setPlayerTeamFilter(e.target.value)}
-                >
-                  <option value="all">Wszystkie drużyny</option>
-                  {divTeams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="input-control"
-                  aria-label="Pozycja"
-                  value={playerPosFilter}
-                  onChange={(e) => setPlayerPosFilter(e.target.value)}
-                >
-                  <option value="all">Wszystkie pozycje</option>
-                  <option value="Atakujący">Atakujący</option>
-                  <option value="Przyjmujący">Przyjmujący</option>
-                  <option value="Środkowy">Środkowy</option>
-                  <option value="Rozgrywający">Rozgrywający</option>
-                  <option value="Libero">Libero</option>
-                </select>
-                <select
-                  className="input-control"
-                  aria-label="Sortowanie"
-                  value={playerSort}
-                  onChange={(e) => setPlayerSort(e.target.value)}
-                >
-                  <option value="mvp">MVP i głosy</option>
-                  <option value="points">Punkty</option>
-                  <option value="aces">Asy serwisowe</option>
-                  <option value="blocks">Bloki</option>
-                  <option value="name">Alfabetycznie</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="card table-card">
-              <div className="table-responsive">
-                <table className="simple-table clickable-rows">
-                  <thead>
-                    <tr>
-                      <th>Nr</th>
-                      <th>Zawodnik</th>
-                      <th>Drużyna</th>
-                      <th>Pozycja</th>
-                      <th>Wzrost</th>
-                      <th>Pkt</th>
-                      <th>Asy</th>
-                      <th>Bloki</th>
-                      <th>MVP</th>
-                      <th>Głosy</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredPlayers.map((p) => (
-                      <tr key={p.id} {...pressable(() => setModalPlayerId(p.id))}>
-                        <td>
-                          <strong>#{p.number}</strong>
-                        </td>
-                        <td>
-                          <strong>{p.name}</strong>
-                        </td>
-                        <td>
-                          <div className="team-cell">
-                            <TeamCrest team={p.team} size="sm" />
-                            <span>{p.team?.name}</span>
-                          </div>
-                        </td>
-                        <td>{p.position ? <span className="badge badge-muted">{p.position}</span> : '—'}</td>
-                        <td>{p.height ? `${p.height} cm` : '—'}</td>
-                        <td>
-                          <strong>{p.points}</strong>
-                        </td>
-                        <td>{p.aces}</td>
-                        <td>{p.blocks}</td>
-                        <td>{p.mvpAwards > 0 ? <span className="badge badge-gold">★ {p.mvpAwards}</span> : '0'}</td>
-                        <td>{p.fanVotes}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {filteredPlayers.length === 0 && (
-                <p className="muted empty-note">Brak zawodników spełniających kryteria.</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 7: PANEL ORGANIZATORA */}
-        {tab === 'admin' && isAdmin && (
-          <AdminPage
-            data={data}
-            user={user}
-            activeSeason={activeSeason}
-            activeDivisionId={activeDivisionId}
-            teamsById={teamsById}
-            initialMatchId={adminEditMatchId}
-            initialSection={adminSection}
-            onSelectSeason={changeSeason}
-            onNewLeague={() => {
-              seasonIdRef.current = null;
-              return changeSeason(null);
-            }}
-            onRefresh={() => loadBootstrap()}
-            notify={notify}
-          />
-        )}
-      </main>
-
-      {/* FOOTER */}
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <div>
-            <div className="footer-brand">{league.name}</div>
-            <div className="muted">
-              {activeSeason?.name || league.season}
-              {league.city ? ` · ${league.city}` : ''}
-            </div>
-          </div>
-          <nav className="footer-links" aria-label="Stopka">
-            <button className="link-btn" onClick={() => goToTab('standings')}>
-              Tabela
-            </button>
-            <button className="link-btn" onClick={() => goToTab('schedule')}>
-              Terminarz
-            </button>
-            <button className="link-btn" onClick={() => goToTab('mvp')}>
-              MVP
-            </button>
-            <button className="link-btn" onClick={() => setApplyModalOpen(true)}>
-              Zgłoś drużynę
-            </button>
-            {league.contact_email && (
-              <a className="link-btn" href={`mailto:${league.contact_email}`}>
-                Kontakt
-              </a>
-            )}
-          </nav>
-          <div className="muted footer-copy">
-            © {new Date().getFullYear()} {league.name}
-          </div>
-        </div>
-      </footer>
+        <footer className="site-footer">
+          <span>
+            {league.name}
+            {league.city ? ` · ${league.city}` : ''}
+          </span>
+          {league.contact_email && (
+            <a className="link-btn" href={`mailto:${league.contact_email}`}>
+              Kontakt
+            </a>
+          )}
+        </footer>
+      </div>
 
       {/* MODALS */}
       {activeModalTeam && (

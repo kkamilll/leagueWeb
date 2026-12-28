@@ -1,7 +1,15 @@
 import TeamCrest from './TeamCrest';
 import { formatDatePL, relativeDayLabel } from '../api';
-import { pressable, todayLocal } from '../utils/ui';
+import { todayLocal } from '../utils/ui';
 
+function statusNote(match) {
+  if (match.walkover) return 'Walkower';
+  if (match.status === 'finished') return '';
+  if (match.status === 'postponed') return 'Przełożony';
+  return match.date < todayLocal() ? 'Czeka na wynik' : relativeDayLabel(match.date);
+}
+
+/** One match as a row: date, both teams under each other with set scores in columns, actions. */
 export default function MatchCard({
   match,
   teamsById,
@@ -13,96 +21,77 @@ export default function MatchCard({
   onEditMatch,
   onShareMatch
 }) {
-  const home = teamsById[match.homeId];
-  const away = teamsById[match.awayId];
   const isFinished = match.status === 'finished';
-  const sc = match.score || { home: 0, away: 0 };
-  const mvpPlayer = match.mvpPlayerId ? playersById[match.mvpPlayerId] : null;
-  const homeWon = isFinished && sc.home > sc.away;
-  const awayWon = isFinished && sc.away > sc.home;
+  const mvp = match.mvpPlayerId ? playersById[match.mvpPlayerId] : null;
+  const note = statusNote(match);
+  const sides = [
+    [teamsById[match.homeId], match.score.home, match.score.away, 0],
+    [teamsById[match.awayId], match.score.away, match.score.home, 1]
+  ];
 
   return (
-    <article className={`match-card ${isFinished ? 'is-finished' : 'is-upcoming'}`}>
-      <div className="match-meta-row">
-        <span className="match-time-pill">
-          {formatDatePL(match.date)}
-          {isFinished && ` · ${match.time}`}
+    <article className="match-row">
+      <div className="match-when">
+        <strong>{formatDatePL(match.date)}</strong>
+        {match.status !== 'postponed' && <span>{match.time}</span>}
+        {note && <span className="match-note">{note}</span>}
+      </div>
+
+      <div className="match-teams">
+        {sides.map(([team, own, other, side]) => (
+          <div key={side} className={`match-team ${isFinished && own > other ? 'winner' : ''}`}>
+            <button className="match-team-name" onClick={() => team && onOpenTeam(team.id)}>
+              <TeamCrest team={team} size="sm" />
+              <span>{team?.name || '?'}</span>
+            </button>
+            {isFinished && (
+              <>
+                <b>{own}</b>
+                <span className="match-sets">
+                  {!match.walkover &&
+                    match.sets.map((set, i) => (
+                      <span key={i} className={set[side] > set[1 - side] ? 'won' : ''}>
+                        {set[side]}
+                      </span>
+                    ))}
+                </span>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="match-foot">
+        <span className="match-info">
+          {match.hall}
+          {mvp && (
+            <button className="link-btn" onClick={() => onOpenPlayer(mvp.id)}>
+              MVP: {mvp.name}
+            </button>
+          )}
         </span>
-        <span className="match-hall">{match.hall}</span>
-      </div>
-
-      <div className="match-scoreboard">
-        <div className="match-side home" role="button" {...pressable(() => home && onOpenTeam(home.id))}>
-          <TeamCrest team={home} size="sm" />
-          <span className={`match-team-name ${homeWon ? 'winner' : ''}`}>{home ? home.name : '?'}</span>
-        </div>
-
-        <div className={`match-score-box ${isFinished ? '' : 'upcoming'}`}>
-          {isFinished ? `${sc.home} : ${sc.away}` : match.status === 'postponed' ? '— : —' : match.time}
-        </div>
-
-        <div className="match-side away" role="button" {...pressable(() => away && onOpenTeam(away.id))}>
-          <TeamCrest team={away} size="sm" />
-          <span className={`match-team-name ${awayWon ? 'winner' : ''}`}>{away ? away.name : '?'}</span>
-        </div>
-      </div>
-
-      {match.walkover && <div className="match-sets-row">Walkower</div>}
-      {isFinished && !match.walkover && match.sets.length > 0 && (
-        <div className="match-sets-row">
-          {match.sets.map(([h, a], idx) => (
-            <span className={`set-chip ${h > a ? 'set-home' : 'set-away'}`} key={idx}>
-              <span className="set-no">S{idx + 1}</span> {h}:{a}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="match-footer-row">
-        {mvpPlayer ? (
-          <span className="mvp-tag" {...pressable(() => onOpenPlayer(mvpPlayer.id))}>
-            ★ MVP: {mvpPlayer.name}
-          </span>
-        ) : (
-          <span className="muted">
-            {match.walkover
-              ? 'Mecz bez gry'
-              : isFinished
-                ? 'MVP jeszcze nie wybrano'
-                : match.status === 'postponed'
-                  ? 'Przełożony, nowy termin wkrótce'
-                  : match.date < todayLocal()
-                    ? 'Czeka na wynik'
-                    : relativeDayLabel(match.date)}
-          </span>
-        )}
-
-        <div className="match-actions">
+        <span className="match-actions">
           {match.videoUrl && (
-            <a href={match.videoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+            <a href={match.videoUrl} target="_blank" rel="noopener noreferrer" className="link-btn">
               Wideo
             </a>
           )}
           {isFinished && onShareMatch && (
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => onShareMatch(match)}
-              title="Pobierz grafikę PNG na Instagram i Facebook"
-            >
+            <button className="link-btn" onClick={() => onShareMatch(match)}>
               Grafika
             </button>
           )}
           {isFinished && !match.walkover && (
-            <button className="btn btn-secondary btn-sm" onClick={() => onVoteMatch(match.id)}>
+            <button className="link-btn" onClick={() => onVoteMatch(match.id)}>
               Głosuj na MVP
             </button>
           )}
           {isAdmin && (
-            <button className="btn btn-ghost btn-sm" onClick={() => onEditMatch(match.id)}>
+            <button className="link-btn" onClick={() => onEditMatch(match.id)}>
               {isFinished ? 'Edytuj' : 'Wpisz wynik'}
             </button>
           )}
-        </div>
+        </span>
       </div>
     </article>
   );
