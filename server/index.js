@@ -92,7 +92,7 @@ if (fs.existsSync(distDir)) {
     res.sendFile(path.join(distDir, 'index.html'));
   });
 } else {
-  console.warn('[VOLLEY PRO LEAGUE] Brak client/dist — uruchom "npm run build", aby serwować frontend.');
+  console.warn('[LeagueWeb] Brak client/dist — uruchom "npm run build", aby serwować frontend.');
 }
 
 // Central error handler: never leak stack traces to clients
@@ -112,11 +112,11 @@ app.use((err, _req, res, _next) => {
 });
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`[VOLLEY PRO LEAGUE] Server (${IS_PROD ? 'PRODUCTION' : 'DEV'}) running on http://localhost:${PORT}`);
+  console.log(`[LeagueWeb] Server (${IS_PROD ? 'PRODUCTION' : 'DEV'}) running on http://localhost:${PORT}`);
 });
 
 function shutdown(signal) {
-  console.log(`[VOLLEY PRO LEAGUE] ${signal} — zamykanie serwera...`);
+  console.log(`[LeagueWeb] ${signal} — zamykanie serwera...`);
   server.close(() => {
     try {
       db.close();

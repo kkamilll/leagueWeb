@@ -1,4 +1,4 @@
-# Volley Pro League
+# LeagueWeb
 
 [![Testy](https://github.com/kkamilll/LeagueWeb/actions/workflows/tests.yml/badge.svg)](https://github.com/kkamilll/LeagueWeb/actions/workflows/tests.yml)
 
@@ -6,7 +6,7 @@ Strona i panel organizatora dla ligi siatkarskiej: tabele, terminarz, wyniki, pl
 
 **Demo:** https://kkamilll.github.io/LeagueWeb/
 
-![Volley Pro League, strona główna](docs/screenshot.png)
+![LeagueWeb, strona główna](docs/screenshot.png)
 
 ## Funkcje
 
@@ -70,9 +70,9 @@ Wzór: [`.env.example`](.env.example).
 **Serwer (prawdziwa liga):** VPS, Railway, Render lub Fly.io z trwałym dyskiem i HTTPS.
 
 ```bash
-docker build -t volley-league .
+docker build -t leagueweb .
 docker run -d -p 3001:3001 -v league-data:/data \
-  -e JWT_SECRET=<losowy-klucz> -e ADMIN_PASSWORD=<silne-haslo> volley-league
+  -e JWT_SECRET=<losowy-klucz> -e ADMIN_PASSWORD=<silne-haslo> leagueweb
 ```
 
 Bez Dockera: `npm install && npm run build`, potem `npm start`. Krok po kroku: [docs/hosting.md](docs/hosting.md). Plany rozwoju: [TODO.md](TODO.md).

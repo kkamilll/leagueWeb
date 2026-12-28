@@ -138,7 +138,7 @@ export default function App() {
 
   useEffect(() => {
     if (!data?.league) return;
-    document.title = `${data.league.name} | liga siatkarska`;
+    document.title = `${data.league.name} | LeagueWeb`;
     if (data.league.primary_color) {
       document.documentElement.style.setProperty('--primary', data.league.primary_color);
       document.documentElement.style.setProperty('--primary-ink', inkFor(data.league.primary_color));
