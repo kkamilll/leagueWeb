@@ -1,7 +1,14 @@
 node_modules
 client/node_modules
 client/dist
-server/league.db*
+client/dist-demo
+tests
+docs
+.github
+**/*.db
+**/*.db-*
+server/backup
 .env
+.env.*
 .git
 *.log

@@ -1,5 +1,6 @@
 import TeamCrest from './TeamCrest';
 import { formatDatePL, relativeDayLabel } from '../api';
+import { pressable, todayLocal } from '../utils/ui';
 
 export default function MatchCard({
   match,
@@ -24,32 +25,30 @@ export default function MatchCard({
     <article className={`match-card ${isFinished ? 'is-finished' : 'is-upcoming'}`}>
       <div className="match-meta-row">
         <span className="match-time-pill">
-          {formatDatePL(match.date)} · {match.time}
+          {formatDatePL(match.date)}
+          {isFinished && ` · ${match.time}`}
         </span>
         <span className="match-hall">{match.hall}</span>
       </div>
 
       <div className="match-scoreboard">
-        <div className="match-side home" role="button" tabIndex={0} onClick={() => home && onOpenTeam(home.id)} onKeyDown={(e) => e.key === 'Enter' && home && onOpenTeam(home.id)}>
+        <div className="match-side home" role="button" {...pressable(() => home && onOpenTeam(home.id))}>
           <TeamCrest team={home} size="sm" />
-          <span className={`match-team-name ${homeWon ? 'winner' : ''}`}>
-            {home ? home.name : '?'}
-          </span>
+          <span className={`match-team-name ${homeWon ? 'winner' : ''}`}>{home ? home.name : '?'}</span>
         </div>
 
         <div className={`match-score-box ${isFinished ? '' : 'upcoming'}`}>
-          {isFinished ? `${sc.home} : ${sc.away}` : 'VS'}
+          {isFinished ? `${sc.home} : ${sc.away}` : match.status === 'postponed' ? '— : —' : match.time}
         </div>
 
-        <div className="match-side away" role="button" tabIndex={0} onClick={() => away && onOpenTeam(away.id)} onKeyDown={(e) => e.key === 'Enter' && away && onOpenTeam(away.id)}>
+        <div className="match-side away" role="button" {...pressable(() => away && onOpenTeam(away.id))}>
           <TeamCrest team={away} size="sm" />
-          <span className={`match-team-name ${awayWon ? 'winner' : ''}`}>
-            {away ? away.name : '?'}
-          </span>
+          <span className={`match-team-name ${awayWon ? 'winner' : ''}`}>{away ? away.name : '?'}</span>
         </div>
       </div>
 
-      {isFinished && match.sets && match.sets.length > 0 && (
+      {match.walkover && <div className="match-sets-row">Walkower</div>}
+      {isFinished && !match.walkover && match.sets.length > 0 && (
         <div className="match-sets-row">
           {match.sets.map(([h, a], idx) => (
             <span className={`set-chip ${h > a ? 'set-home' : 'set-away'}`} key={idx}>
@@ -61,34 +60,39 @@ export default function MatchCard({
 
       <div className="match-footer-row">
         {mvpPlayer ? (
-          <span className="mvp-tag" onClick={() => onOpenPlayer(mvpPlayer.id)}>
+          <span className="mvp-tag" {...pressable(() => onOpenPlayer(mvpPlayer.id))}>
             ★ MVP: {mvpPlayer.name}
           </span>
         ) : (
           <span className="muted">
-            {isFinished
-              ? 'MVP nieprzypisany'
-              : `Kolejka ${match.round}${relativeDayLabel(match.date) ? ` · ${relativeDayLabel(match.date)}` : ''}`}
+            {match.walkover
+              ? 'Mecz bez gry'
+              : isFinished
+                ? 'MVP jeszcze nie wybrano'
+                : match.status === 'postponed'
+                  ? 'Przełożony, nowy termin wkrótce'
+                  : match.date < todayLocal()
+                    ? 'Czeka na wynik'
+                    : relativeDayLabel(match.date)}
           </span>
         )}
 
         <div className="match-actions">
           {match.videoUrl && (
-            <a
-              href={match.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-ghost btn-sm"
-            >
-              ▶ Wideo
+            <a href={match.videoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+              Wideo
             </a>
           )}
           {isFinished && onShareMatch && (
-            <button className="btn btn-ghost btn-sm" onClick={() => onShareMatch(match)} title="Pobierz grafikę PNG 1080x1080 na Instagram/FB">
-              Grafika IG
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => onShareMatch(match)}
+              title="Pobierz grafikę PNG na Instagram i Facebook"
+            >
+              Grafika
             </button>
           )}
-          {isFinished && (
+          {isFinished && !match.walkover && (
             <button className="btn btn-secondary btn-sm" onClick={() => onVoteMatch(match.id)}>
               Głosuj na MVP
             </button>

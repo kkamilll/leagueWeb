@@ -4,6 +4,8 @@ WORKDIR /app
 COPY client/package.json client/package-lock.json ./client/
 RUN npm --prefix client ci
 COPY client ./client
+# The browser demo code imports the shared API, so Vite needs it to resolve modules
+COPY server ./server
 RUN npm --prefix client run build
 
 # ---- runtime ----

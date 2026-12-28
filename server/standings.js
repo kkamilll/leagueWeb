@@ -108,7 +108,13 @@ function awardMatchPoints(homeSets, awaySets, rules = {}) {
   return isTieBreak ? [1, 2] : [0, 3];
 }
 
-function computeStandings(teams, matches, seasonRules = {}) {
+/** Sets recorded for a match won without playing. */
+function walkoverSets(winner, matchFormat = 'bo5') {
+  return Array.from({ length: matchFormat === 'bo3' ? 2 : 3 }, () => (winner === 'home' ? [25, 0] : [0, 25]));
+}
+
+/** `adjustments`: [{ team_id, points }], points added or taken away by the organiser. */
+function computeStandings(teams, matches, seasonRules = {}, adjustments = []) {
   const map = new Map();
   for (const t of teams) {
     map.set(t.id, {
@@ -121,8 +127,15 @@ function computeStandings(teams, matches, seasonRules = {}) {
       setsLost: 0,
       ptsWon: 0,
       ptsLost: 0,
+      adjustment: 0,
       form: []
     });
+  }
+  for (const { team_id, points } of adjustments) {
+    const row = map.get(team_id);
+    if (!row) continue;
+    row.points += points;
+    row.adjustment += points;
   }
 
   const finished = matches
@@ -178,4 +191,4 @@ function computeStandings(teams, matches, seasonRules = {}) {
   });
 }
 
-module.exports = { parseSets, getMatchSetScore, validateMatchSets, computeStandings };
+export { parseSets, getMatchSetScore, validateMatchSets, walkoverSets, computeStandings };

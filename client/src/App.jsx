@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatDatePL, relativeDayLabel, setToken } from './api';
+import { api, formatDatePL, IS_DEMO, relativeDayLabel, setToken } from './api';
 import TeamCrest from './components/TeamCrest';
 import MatchCard from './components/MatchCard';
-import { ApplyTeamModal, AuthModal, PlayerModal, TeamModal } from './components/Modals';
+import { AccountModal, ApplyTeamModal, AuthModal, PlayerModal, TeamModal } from './components/Modals';
 import MvpPage from './pages/MvpPage';
 import PlayoffPage from './pages/PlayoffPage';
 import AdminPage from './pages/AdminPage';
 import { downloadMatchGraphic, downloadStandingsCsv, downloadStandingsGraphic } from './utils/shareCard';
+import { inkFor, pressable, todayLocal } from './utils/ui';
 
 const FORMAT_LABELS = {
   bo5: 'Do 3 wygranych setów (Bo5)',
@@ -21,17 +22,38 @@ const SCORING_LABELS = {
   per_set: '1 pkt za każdego wygranego seta'
 };
 
+// Tab id -> address, e.g. #/tabela. The hash works on any static hosting.
+const TAB_PATHS = {
+  start: '',
+  standings: 'tabela',
+  schedule: 'terminarz',
+  playoffs: 'play-off',
+  mvp: 'mvp',
+  teams: 'druzyny',
+  players: 'zawodnicy',
+  admin: 'panel'
+};
+
+function tabFromHash() {
+  const path = window.location.hash.replace(/^#\/?/, '');
+  return Object.keys(TAB_PATHS).find((id) => TAB_PATHS[id] === path) || 'start';
+}
+
 export default function App() {
   const [data, setData] = useState(null);
   const [user, setUser] = useState(null);
   const [isProd, setIsProd] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [tab, setTab] = useState('start');
+  const [tab, setTabState] = useState(tabFromHash);
+  const setTab = useCallback((next) => {
+    setTabState(next);
+    if (tabFromHash() !== next) window.location.hash = `/${TAB_PATHS[next]}`;
+  }, []);
   const [selectedSeasonId, setSelectedSeasonId] = useState(null);
   const [activeDivisionId, setActiveDivisionId] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('vpl_theme') || 'dark');
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
 
   // Schedule filters
   const [selectedRound, setSelectedRound] = useState('all');
@@ -47,11 +69,13 @@ export default function App() {
   // MVP & Admin deep-link state
   const [selectedMvpMatchId, setSelectedMvpMatchId] = useState(null);
   const [adminEditMatchId, setAdminEditMatchId] = useState(null);
+  const [adminSection, setAdminSection] = useState('overview');
 
   // Modals & Toast
   const [modalTeamId, setModalTeamId] = useState(null);
   const [modalPlayerId, setModalPlayerId] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
 
@@ -92,17 +116,32 @@ export default function App() {
       .finally(() => setLoading(false));
   }, [loadBootstrap, notify]);
 
+  // Back/forward buttons and links to a tab
+  useEffect(() => {
+    const onHashChange = () => setTabState(tabFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // The panel address opened without organiser rights
+  useEffect(() => {
+    if (!loading && tab === 'admin' && user?.role !== 'admin') {
+      setTab('start');
+      setAuthModalOpen(true);
+    }
+  }, [loading, tab, user, setTab]);
+
   // Apply theme & dynamic brand colors from DB
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('vpl_theme', theme);
   }, [theme]);
 
   useEffect(() => {
     if (!data?.league) return;
-    document.title = `${data.league.name} — Portal Ligi Siatkarskiej`;
+    document.title = `${data.league.name} | liga siatkarska`;
     if (data.league.primary_color) {
       document.documentElement.style.setProperty('--primary', data.league.primary_color);
+      document.documentElement.style.setProperty('--primary-ink', inkFor(data.league.primary_color));
     }
     if (data.league.accent_color) {
       document.documentElement.style.setProperty('--accent', data.league.accent_color);
@@ -141,9 +180,16 @@ export default function App() {
   );
 
   const standings = useMemo(
-    () => (data?.standingsByDivision && activeDivisionId ? data.standingsByDivision[activeDivisionId] || [] : []),
-    [data?.standingsByDivision, activeDivisionId]
+    () =>
+      data?.standingsByDivision && activeDivisionId
+        ? (data.standingsByDivision[activeDivisionId] || []).map((r) => ({
+            ...r,
+            team: teamsById[r.team.id] || r.team
+          }))
+        : [],
+    [data?.standingsByDivision, activeDivisionId, teamsById]
   );
+  const divAdjustments = (data?.adjustments || []).filter((a) => standings.some((r) => r.team.id === a.team_id));
 
   // Player MVP + Fan Vote stats
   const rankedPlayers = useMemo(() => {
@@ -176,31 +222,56 @@ export default function App() {
   }, [data, divPlayers, teamsById]);
 
   const isAdmin = user?.role === 'admin';
+  // League data with the rules and name of the season being viewed
+  const seasonLeague = {
+    ...data?.league,
+    season: data?.activeSeason?.name,
+    playoff_spots: data?.activeSeason?.playoff_spots
+  };
 
   function goToTab(nextTab) {
+    setMobileMenuOpen(false);
     if (nextTab === 'admin' && !isAdmin) {
       setAuthModalOpen(true);
-      notify(
-        isProd
-          ? 'Zaloguj się jako Organizator, aby otworzyć Panel Ligi.'
-          : 'Zaloguj się jako Organizator (admin@liga.pl / admin123), aby otworzyć Panel Ligi.'
-      );
       return;
     }
     setTab(nextTab);
-    setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
+  }
+
+  function openAdmin(section, matchId = null) {
+    setAdminSection(section);
+    setAdminEditMatchId(matchId);
+    goToTab('admin');
+  }
+
+  function changeSeason(seasonId) {
+    setSelectedRound('all');
+    setSelectedMvpMatchId(null);
+    return loadBootstrap(seasonId).catch((err) => notify(err.message, true));
+  }
+
+  async function exportFile(action, message) {
+    try {
+      await action();
+      notify(message);
+    } catch {
+      notify('Nie udało się przygotować pliku.', true);
+    }
   }
 
   function handleShareMatch(match) {
-    downloadMatchGraphic({
-      league: data.league,
-      match,
-      home: teamsById[match.homeId],
-      away: teamsById[match.awayId],
-      mvpPlayer: match.mvpPlayerId ? playersById[match.mvpPlayerId] : null
-    });
-    notify('Wygenerowano i pobrano grafikę wyniku PNG (1080×1080)!');
+    exportFile(
+      () =>
+        downloadMatchGraphic({
+          league: seasonLeague,
+          match,
+          home: teamsById[match.homeId],
+          away: teamsById[match.awayId],
+          mvpPlayer: match.mvpPlayerId ? playersById[match.mvpPlayerId] : null
+        }),
+      'Pobrano grafikę wyniku.'
+    );
   }
 
   async function handleCastVote(matchId, playerId) {
@@ -215,19 +286,19 @@ export default function App() {
     }
   }
 
-  function handleLogout() {
+  function signOut(message) {
     setToken('');
     setUser(null);
     if (tab === 'admin') setTab('start');
-    loadBootstrap();
-    notify('Wylogowano.');
+    loadBootstrap().catch((err) => notify(err.message, true));
+    notify(message);
   }
 
   if (loading) {
     return (
       <div className="app-shell app-center">
         <div className="loader" aria-hidden="true" />
-        <p className="muted">Ładowanie portalu ligi...</p>
+        <p className="muted">Ładowanie ligi...</p>
       </div>
     );
   }
@@ -265,29 +336,26 @@ export default function App() {
     .filter((m) => m.status === 'scheduled')
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 
-  const nextMatch = scheduledDivMatches[0] || finishedDivMatches[finishedDivMatches.length - 1] || null;
-  const nextRoundNum = scheduledDivMatches[0]?.round || null;
-  const upcomingRoundMatches = nextRoundNum ? scheduledDivMatches.filter((m) => m.round === nextRoundNum) : [];
+  const byDate = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
+  // Past matches without a result are not "upcoming"
+  const today = todayLocal();
+  const upcomingMatches = scheduledDivMatches.filter((m) => m.date >= today);
+  const nextMatch = upcomingMatches[0] || [...finishedDivMatches].sort(byDate).pop() || null;
+  const nextRoundNum = upcomingMatches[0]?.round || null;
+  const upcomingRoundMatches = upcomingMatches.filter((m) => m.round === nextRoundNum);
   const recentMatches = [...finishedDivMatches]
     .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))
     .slice(0, 4);
 
   const playoffSpots = activeSeason?.playoff_spots ?? league.playoff_spots ?? 4;
   const relegationSpots = activeSeason?.relegation_spots ?? league.relegation_spots ?? 0;
+  const showRelegation = relegationSpots > 0 && standings.length > playoffSpots + relegationSpots;
   const activeDivisionName = divisions.find((d) => d.id === activeDivisionId)?.name || '';
   const openVote = (mid) => {
     setSelectedMvpMatchId(mid);
     goToTab('mvp');
   };
-  const openAdminMatch = (mid) => {
-    setAdminEditMatchId(mid);
-    goToTab('admin');
-  };
-
-  const totalVotesAll = Object.values(mvpVotes || {}).reduce(
-    (sum, mv) => sum + Object.values(mv).reduce((s, c) => s + Number(c || 0), 0),
-    0
-  );
+  const openAdminMatch = (mid) => openAdmin('results', mid);
 
   // Schedule filtering
   const rounds = [...new Set(divMatches.map((m) => m.round))].sort((a, b) => a - b);
@@ -333,63 +401,81 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {IS_DEMO && (
+        <div className="demo-bar">
+          <span>Wersja demo. Zmiany zapisują się tylko w tej przeglądarce.</span>
+          <button className="link-btn" onClick={() => import('./demo').then((demo) => demo.resetDemo())}>
+            Przywróć dane
+          </button>
+        </div>
+      )}
+
       {/* HEADER */}
       <header className="site-header">
         <div className="container header-inner">
           <button className="brand" onClick={() => goToTab('start')}>
-            <div className="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 36 36" fill="none">
-                <circle cx="18" cy="18" r="16" stroke="currentColor" strokeWidth="2.5" />
-                <path
-                  d="M5.5 11.5C11 15 16 15 22 10.5M4 21C11 19 18 20.5 24 27M18 2C17 9 20 16.5 31 20.5"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
+            {league.logo ? (
+              <img className="brand-logo" src={league.logo} alt="" />
+            ) : (
+              <div className="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none">
+                  <circle cx="18" cy="18" r="16" stroke="currentColor" strokeWidth="2.5" />
+                  <path
+                    d="M5.5 11.5C11 15 16 15 22 10.5M4 21C11 19 18 20.5 24 27M18 2C17 9 20 16.5 31 20.5"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+            )}
             <div>
               <span className="brand-name">{league.name}</span>
-              <span className="brand-season">{league.season}</span>
+              <span className="brand-season">{activeSeason?.name || league.season}</span>
             </div>
           </button>
 
           <nav className={`main-nav ${mobileMenuOpen ? 'open' : ''}`}>
             {[
-              ['start', 'Wizytówka'],
+              ['start', 'Start'],
               ['standings', 'Tabela'],
-              ['schedule', 'Kolejki & Wyniki'],
+              ['schedule', 'Terminarz'],
               ['playoffs', 'Play-off'],
-              ['mvp', 'Głosowanie MVP'],
+              ['mvp', 'MVP'],
               ['teams', 'Drużyny'],
               ['players', 'Zawodnicy']
             ].map(([id, label]) => (
-              <button key={id} className={`nav-btn ${tab === id ? 'active' : ''}`} onClick={() => goToTab(id)}>
+              <button
+                key={id}
+                aria-current={tab === id ? 'page' : undefined}
+                className={`nav-btn ${tab === id ? 'active' : ''}`}
+                onClick={() => goToTab(id)}
+              >
                 {label}
               </button>
             ))}
-            <button
-              className={`nav-btn nav-btn-accent ${tab === 'admin' ? 'active' : ''}`}
-              onClick={() => goToTab('admin')}
-            >
-              Panel Ligi
-            </button>
+            {(!user || isAdmin) && (
+              <button
+                className={`nav-btn nav-btn-accent ${tab === 'admin' ? 'active' : ''}`}
+                onClick={() => openAdmin('overview')}
+              >
+                Panel
+              </button>
+            )}
           </nav>
 
           <div className="header-actions">
             {user ? (
-              <div className="user-chip">
+              <button
+                className="user-chip"
+                onClick={() => setAccountModalOpen(true)}
+                aria-label={`Twoje konto: ${user.name}`}
+              >
                 <span className="user-avatar" aria-hidden="true">
                   {(user.name || '?').trim().charAt(0).toUpperCase()}
                 </span>
-                <span className="user-name">
-                  {user.name}
-                  {user.role === 'admin' && <span className="user-role">Organizator</span>}
-                </span>
-                <button className="link-btn" style={{ fontSize: '0.76rem' }} onClick={handleLogout}>
-                  Wyloguj
-                </button>
-              </div>
+                <span className="user-name">{user.name}</span>
+              </button>
             ) : (
               <button className="btn btn-ghost btn-sm" onClick={() => setAuthModalOpen(true)}>
                 Zaloguj
@@ -398,17 +484,38 @@ export default function App() {
 
             <button
               className="icon-btn"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onClick={() => {
+                const next = theme === 'dark' ? 'light' : 'dark';
+                localStorage.setItem('vpl_theme', next);
+                setTheme(next);
+              }}
               title={theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'}
               aria-label="Zmień motyw"
             >
               {theme === 'dark' ? (
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
                 </svg>
               )}
@@ -420,7 +527,15 @@ export default function App() {
               aria-label={mobileMenuOpen ? 'Zamknij menu' : 'Otwórz menu'}
               aria-expanded={mobileMenuOpen}
             >
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              >
                 {mobileMenuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
               </svg>
             </button>
@@ -433,7 +548,6 @@ export default function App() {
         <div className="division-bar">
           <div className="container division-bar-inner">
             <div className="division-tabs">
-              <span className="division-label">Rozgrywki:</span>
               {divisions.map((d) => (
                 <button
                   key={d.id}
@@ -459,22 +573,16 @@ export default function App() {
                   value={activeSeason?.id || ''}
                   onChange={(e) => {
                     const nextId = Number(e.target.value);
-                    setSelectedSeasonId(nextId);
-                    setSelectedRound('all');
-                    loadBootstrap(nextId);
+                    changeSeason(nextId);
                   }}
                 >
                   {seasons.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.status === 'active' ? 'Aktywny' : s.status === 'archived' ? 'Archiwum' : 'Planowany'})
+                      {s.name} ({s.status === 'active' ? 'Aktywny' : s.status === 'archived' ? 'Archiwum' : 'Planowany'}
+                      )
                     </option>
                   ))}
                 </select>
-              )}
-              {activeSeason && (
-                <span className="badge badge-muted">
-                  {activeSeason.match_format.toUpperCase()} · {activeSeason.rounds_per_pair === 2 ? '2 rundy' : '1 runda'}
-                </span>
               )}
             </div>
           </div>
@@ -487,110 +595,97 @@ export default function App() {
         {tab === 'start' && (
           <>
             <div className="hero">
-              <div className="hero-court-bg" aria-hidden="true" />
               <div className="container hero-grid">
                 <div>
-                  <div className="hero-eyebrow">
-                    <span className="live-dot" />
-                    <span>
-                      {league.season} · {activeDivisionName}
-                    </span>
-                  </div>
                   <h1 className="hero-title">{league.name}</h1>
                   <p className="hero-subtitle">{league.subtitle}</p>
                   <div className="hero-cta">
                     <button className="btn btn-primary" onClick={() => goToTab('schedule')}>
-                      Sprawdź terminarz
-                    </button>
-                    <button className="btn btn-secondary" onClick={() => goToTab('mvp')}>
-                      Głosuj na MVP
+                      Zobacz terminarz
                     </button>
                     <button className="btn btn-ghost" onClick={() => setApplyModalOpen(true)}>
                       Zgłoś drużynę
                     </button>
                   </div>
-                  <div className="hero-stats">
-                    <div className="stat-pill">
-                      <div className="stat-pill-value">{data.teams.length}</div>
-                      <div className="stat-pill-label">Drużyn w lidze</div>
-                    </div>
-                    <div className="stat-pill">
-                      <div className="stat-pill-value">
-                        {finishedDivMatches.length}/{divMatches.length}
-                      </div>
-                      <div className="stat-pill-label">Mecze w dywizji</div>
-                    </div>
-                    <div className="stat-pill">
-                      <div className="stat-pill-value">{data.players.length}</div>
-                      <div className="stat-pill-label">Zawodników</div>
-                    </div>
-                    <div className="stat-pill">
-                      <div className="stat-pill-value">{totalVotesAll}</div>
-                      <div className="stat-pill-label">Głosów na MVP</div>
-                    </div>
-                  </div>
                 </div>
 
-                <div className="hero-spotlight">
-                  {nextMatch ? (
-                    <>
-                      <div className="spotlight-top">
-                        <span className="badge badge-gold">
-                          {nextMatch.status === 'finished' ? 'Ostatni hit kolejki' : 'Hit najbliższej kolejki'}
-                        </span>
-                        <span className="badge badge-accent">
-                          Kolejka {nextMatch.round}
-                          {nextMatch.status !== 'finished' && relativeDayLabel(nextMatch.date)
-                            ? ` · ${relativeDayLabel(nextMatch.date)}`
-                            : ''}
-                        </span>
-                      </div>
-                      <div className="spotlight-teams">
-                        <div className="spotlight-team" onClick={() => setModalTeamId(nextMatch.homeId)}>
-                          <TeamCrest team={teamsById[nextMatch.homeId]} size="xl" />
-                          <div className="spotlight-team-name">{teamsById[nextMatch.homeId]?.name}</div>
-                        </div>
-                        <div className={`spotlight-vs ${nextMatch.status === 'finished' ? 'is-score' : ''}`}>
-                          {nextMatch.status === 'finished'
-                            ? `${nextMatch.score.home} : ${nextMatch.score.away}`
-                            : 'VS'}
-                        </div>
-                        <div className="spotlight-team" onClick={() => setModalTeamId(nextMatch.awayId)}>
-                          <TeamCrest team={teamsById[nextMatch.awayId]} size="xl" />
-                          <div className="spotlight-team-name">{teamsById[nextMatch.awayId]?.name}</div>
-                        </div>
-                      </div>
-                      <div className="spotlight-meta">
-                        <div>
-                          Data i godzina
-                          <strong>
-                            {formatDatePL(nextMatch.date)} · {nextMatch.time}
-                          </strong>
-                        </div>
-                        <div>
-                          Hala / Boisko
-                          <strong>{nextMatch.hall}</strong>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="muted">Brak zaplanowanych meczów w tej dywizji.</p>
-                  )}
-                </div>
+                {nextMatch && (
+                  <section
+                    className="next-match"
+                    aria-label={nextMatch.status === 'finished' ? 'Ostatni mecz' : 'Najbliższy mecz'}
+                  >
+                    <div className="next-match-head">
+                      <strong>{nextMatch.status === 'finished' ? 'Ostatni mecz' : 'Najbliższy mecz'}</strong>
+                      <span>
+                        Kolejka {nextMatch.round}
+                        {nextMatch.status !== 'finished' && ` · ${relativeDayLabel(nextMatch.date)}`}
+                      </span>
+                    </div>
+                    <div className="next-match-teams">
+                      <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.homeId)}>
+                        <TeamCrest team={teamsById[nextMatch.homeId]} size="xl" />
+                        <span>{teamsById[nextMatch.homeId]?.name}</span>
+                      </button>
+                      <span className="next-match-score">
+                        {nextMatch.status === 'finished'
+                          ? `${nextMatch.score.home}:${nextMatch.score.away}`
+                          : nextMatch.time}
+                      </span>
+                      <button className="next-match-team" onClick={() => setModalTeamId(nextMatch.awayId)}>
+                        <TeamCrest team={teamsById[nextMatch.awayId]} size="xl" />
+                        <span>{teamsById[nextMatch.awayId]?.name}</span>
+                      </button>
+                    </div>
+                    <div className="next-match-meta">
+                      <span>{formatDatePL(nextMatch.date)}</span>
+                      <span>{nextMatch.hall}</span>
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
 
             <div className="container section-stack">
+              {/* Upcoming Round */}
+              <div className="card">
+                <div className="card-header">
+                  <div>
+                    <h2>{nextRoundNum ? `Kolejka ${nextRoundNum}` : 'Nadchodzące mecze'}</h2>
+                  </div>
+                  <button className="link-btn" onClick={() => goToTab('schedule')}>
+                    Wszystkie kolejki
+                  </button>
+                </div>
+                <div className="match-grid">
+                  {upcomingRoundMatches.length > 0 ? (
+                    upcomingRoundMatches.map((m) => (
+                      <MatchCard
+                        key={m.id}
+                        match={m}
+                        teamsById={teamsById}
+                        playersById={playersById}
+                        isAdmin={isAdmin}
+                        onOpenTeam={setModalTeamId}
+                        onOpenPlayer={setModalPlayerId}
+                        onVoteMatch={openVote}
+                        onEditMatch={openAdminMatch}
+                      />
+                    ))
+                  ) : (
+                    <p className="muted">Nie ma zaplanowanych meczów.</p>
+                  )}
+                </div>
+              </div>
+
               {/* Mini Standings + MVP Leaders */}
               <div className="overview-grid">
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <span className="kicker">Klasyfikacja</span>
-                      <h2>Czołówka Tabeli</h2>
+                      <h2>Czołówka tabeli</h2>
                     </div>
                     <button className="link-btn" onClick={() => goToTab('standings')}>
-                      Pełna tabela &rarr;
+                      Pełna tabela
                     </button>
                   </div>
                   <div className="table-responsive">
@@ -609,7 +704,7 @@ export default function App() {
                           <tr
                             key={row.team.id}
                             className={idx < 3 && row.played > 0 ? `top-${idx + 1}` : ''}
-                            onClick={() => setModalTeamId(row.team.id)}
+                            {...pressable(() => setModalTeamId(row.team.id))}
                           >
                             <td className="pos-cell">{idx + 1}</td>
                             <td>
@@ -633,23 +728,22 @@ export default function App() {
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <span className="kicker">Najlepsi na parkiecie</span>
-                      <h2>Liderzy Rankingu MVP</h2>
+                      <h2>Ranking MVP</h2>
                     </div>
                     <button className="link-btn" onClick={() => goToTab('mvp')}>
-                      Głosuj na MVP &rarr;
+                      Głosuj na MVP
                     </button>
                   </div>
                   <div className="mini-mvp-list">
                     {rankedPlayers.slice(0, 4).map((p, idx) => (
-                      <div key={p.id} className="mini-mvp-row" onClick={() => setModalPlayerId(p.id)}>
+                      <div key={p.id} className="mini-mvp-row" {...pressable(() => setModalPlayerId(p.id))}>
                         <div className="candidate-info">
                           <span className={`badge ${idx === 0 ? 'badge-gold' : 'badge-muted'}`}>#{idx + 1}</span>
                           <TeamCrest team={p.team} size="sm" />
                           <div>
                             <div className="candidate-name">{p.name}</div>
                             <div className="candidate-sub">
-                              {p.team?.name} · {p.position}
+                              {[p.team?.name, p.position].filter(Boolean).join(' · ')}
                             </div>
                           </div>
                         </div>
@@ -663,77 +757,20 @@ export default function App() {
                 </div>
               </div>
 
-              {/* News / Announcements */}
-              {news.length > 0 && (
-                <div className="card">
-                  <div className="card-header">
-                    <div>
-                      <span className="kicker">Komunikaty Biura Ligi</span>
-                      <h2>Aktualności</h2>
-                    </div>
-                  </div>
-                  <div className="news-grid">
-                    {news.slice(0, 3).map((item) => (
-                      <article key={item.id} className="news-card">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span className="badge badge-accent">{item.category}</span>
-                          <span className="muted" style={{ fontSize: '0.75rem' }}>
-                            {item.author_name}
-                          </span>
-                        </div>
-                        <h3>{item.title}</h3>
-                        <p className="muted">{item.body}</p>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Upcoming Round */}
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <span className="kicker">Nadchodzące spotkania</span>
-                    <h2>{nextRoundNum ? `Najbliższa Kolejka — Kolejka ${nextRoundNum}` : 'Nadchodzące mecze'}</h2>
-                  </div>
-                  <button className="link-btn" onClick={() => goToTab('schedule')}>
-                    Wszystkie kolejki &rarr;
-                  </button>
-                </div>
-                <div className="match-grid">
-                  {upcomingRoundMatches.length > 0 ? (
-                    upcomingRoundMatches.map((m) => (
-                      <MatchCard
-                        key={m.id}
-                        match={m}
-                        teamsById={teamsById}
-                        playersById={playersById}
-                        isAdmin={isAdmin}
-                        onOpenTeam={setModalTeamId}
-                        onOpenPlayer={setModalPlayerId}
-                        onVoteMatch={openVote}
-                        onEditMatch={openAdminMatch}
-                      />
-                    ))
-                  ) : (
-                    <p className="muted">Wszystkie zaplanowane mecze zostały już rozegrane.</p>
-                  )}
-                </div>
-              </div>
-
               {/* Recent Matches */}
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="kicker">Ostatnio rozegrane</span>
-                    <h2>Ostatnie Wyniki i MVP</h2>
+                    <h2>Ostatnie wyniki</h2>
                   </div>
                   <button className="link-btn" onClick={() => goToTab('schedule')}>
-                    Pełny terminarz &rarr;
+                    Pełny terminarz
                   </button>
                 </div>
                 <div className="match-grid">
-                  {recentMatches.length === 0 && <p className="muted">Nie rozegrano jeszcze żadnego meczu w tej dywizji.</p>}
+                  {recentMatches.length === 0 && (
+                    <p className="muted">Nie rozegrano jeszcze żadnego meczu w tej dywizji.</p>
+                  )}
                   {recentMatches.map((m) => (
                     <MatchCard
                       key={m.id}
@@ -751,13 +788,37 @@ export default function App() {
                 </div>
               </div>
 
+              {/* News / Announcements */}
+              {news.length > 0 && (
+                <div className="card">
+                  <div className="card-header">
+                    <div>
+                      <h2>Aktualności</h2>
+                    </div>
+                  </div>
+                  <div className="news-grid">
+                    {news.slice(0, 3).map((item) => (
+                      <article key={item.id} className="news-card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="badge badge-accent">{item.category}</span>
+                          <span className="muted" style={{ fontSize: '0.75rem' }}>
+                            {formatDatePL(item.created_at.slice(0, 10))}
+                          </span>
+                        </div>
+                        <h3>{item.title}</h3>
+                        <p className="muted">{item.body}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Sponsors Strip */}
               {sponsors.length > 0 && (
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <span className="kicker">Wspierają rozgrywki</span>
-                      <h2>Sponsorzy i Partnerzy Ligi</h2>
+                      <h2>Sponsorzy i partnerzy</h2>
                     </div>
                   </div>
                   <div className="info-banner-grid">
@@ -777,11 +838,22 @@ export default function App() {
                           <div className="candidate-name">{sp.name}</div>
                           <div className="candidate-sub">{sp.tier}</div>
                         </div>
-                        {sp.website && <span className="sponsor-link" aria-hidden="true">↗</span>}
+                        {sp.website && (
+                          <span className="sponsor-link" aria-hidden="true">
+                            ↗
+                          </span>
+                        )}
                       </a>
                     ))}
                   </div>
                 </div>
+              )}
+
+              {league.rules && (
+                <details className="card fold">
+                  <summary>Regulamin ligi</summary>
+                  <div className="rules-text">{league.rules}</div>
+                </details>
               )}
 
               {/* League Showcase Info */}
@@ -806,27 +878,29 @@ export default function App() {
                   </ul>
                 </div>
                 <div className="card">
-                  <span className="kicker">Obiekty i terminy</span>
                   <h3>Gdzie gramy?</h3>
                   <p className="muted" style={{ marginTop: '0.4rem' }}>
-                    {league.city}
-                  </p>
-                  <p className="muted" style={{ marginTop: '0.4rem' }}>
-                    Mecze rozgrywane są w weekendy (sobota i niedziela). Wstęp dla kibiców jest bezpłatny.
+                    {league.city ||
+                      [...new Set(divTeams.map((t) => t.hall).filter(Boolean))].join(', ') ||
+                      'Hale podamy wkrótce.'}
                   </p>
                 </div>
                 <div className="card">
-                  <span className="kicker">Kontakt i zgłoszenia</span>
-                  <h3>Biuro Ligi</h3>
+                  <h3>Biuro ligi</h3>
                   {league.contact_email && (
                     <p style={{ marginTop: '0.4rem', fontSize: '0.92rem' }}>
-                      <strong>E-mail:</strong> <a className="text-link" href={`mailto:${league.contact_email}`}>{league.contact_email}</a>
+                      <strong>E-mail:</strong>{' '}
+                      <a className="text-link" href={`mailto:${league.contact_email}`}>
+                        {league.contact_email}
+                      </a>
                     </p>
                   )}
                   {league.contact_phone && (
                     <p style={{ marginTop: '0.25rem', fontSize: '0.92rem' }}>
                       <strong>Telefon:</strong>{' '}
-                      <a className="text-link" href={`tel:${league.contact_phone.replace(/\s+/g, '')}`}>{league.contact_phone}</a>
+                      <a className="text-link" href={`tel:${league.contact_phone.replace(/\s+/g, '')}`}>
+                        {league.contact_phone}
+                      </a>
                     </p>
                   )}
                   <p className="muted" style={{ marginTop: '0.4rem' }}>
@@ -843,44 +917,44 @@ export default function App() {
           <div className="container section-stack">
             <div className="page-head">
               <div>
-                <span className="kicker">Klasyfikacja ogólna</span>
-                <h1>Tabela Ligowa — {activeDivisionName}</h1>
-                <p className="muted">
-                  Tabela przelicza się automatycznie na serwerze po każdym zapisanym wyniku meczu.
-                </p>
+                <h1>Tabela</h1>
               </div>
               <div className="form-actions">
                 <button
                   className="btn btn-secondary"
                   onClick={() => {
-                    downloadStandingsGraphic({
-                      league,
-                      divisionName: activeDivisionName,
-                      standings
-                    });
-                    notify('Pobrano grafikę tabeli PNG (1080×1080)!');
+                    exportFile(
+                      () =>
+                        downloadStandingsGraphic({
+                          league: seasonLeague,
+                          divisionName: activeDivisionName,
+                          standings
+                        }),
+                      'Pobrano grafikę tabeli.'
+                    );
                   }}
                 >
-                  Grafika IG (PNG)
+                  Pobierz grafikę
                 </button>
                 <button
                   className="btn btn-ghost"
                   onClick={() => {
                     downloadStandingsCsv(activeDivisionName, standings);
-                    notify('Wyeksportowano tabelę do pliku CSV.');
+                    notify('Pobrano plik CSV.');
                   }}
                 >
                   Eksport CSV
                 </button>
                 {isAdmin && (
-                  <button className="btn btn-primary" onClick={() => goToTab('admin')}>
-                    + Wpisz wynik meczu
+                  <button className="btn btn-primary" onClick={() => openAdmin('results')}>
+                    Wpisz wynik meczu
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="card table-card">
+            {standings.length === 0 && <p className="muted">Tabela pojawi się po dodaniu drużyn.</p>}
+            <div className="card table-card" hidden={standings.length === 0}>
               <div className="table-responsive">
                 <table className="standings-table">
                   <thead>
@@ -892,8 +966,8 @@ export default function App() {
                       <th>Z</th>
                       <th>P</th>
                       <th>Sety</th>
-                      <th>Ratio</th>
-                      <th>Małe pkt</th>
+                      <th title="Stosunek setów">Stosunek</th>
+                      <th>Małe punkty</th>
                       <th>Forma</th>
                     </tr>
                   </thead>
@@ -901,14 +975,18 @@ export default function App() {
                     {standings.map((row, idx) => {
                       const pos = idx + 1;
                       const isPlayoff = pos <= playoffSpots;
-                      const isRelegation = relegationSpots > 0 && pos > standings.length - relegationSpots && standings.length > 4;
+                      const isRelegation = showRelegation && pos > standings.length - relegationSpots;
                       const ratio =
-                        row.setsLost === 0 ? (row.setsWon > 0 ? 'MAX' : '0.00') : (row.setsWon / row.setsLost).toFixed(2);
+                        row.setsLost === 0
+                          ? row.setsWon > 0
+                            ? 'max'
+                            : '0.00'
+                          : (row.setsWon / row.setsLost).toFixed(2);
                       return (
                         <tr
                           key={row.team.id}
                           className={pos <= 3 && row.played > 0 ? `top-${pos}` : ''}
-                          onClick={() => setModalTeamId(row.team.id)}
+                          {...pressable(() => setModalTeamId(row.team.id))}
                         >
                           <td className="pos-cell">
                             {isPlayoff && <span className="zone-bar zone-playoff" />}
@@ -922,7 +1000,10 @@ export default function App() {
                             </div>
                           </td>
                           <td>{row.played}</td>
-                          <td className="pts-cell">{row.points}</td>
+                          <td className="pts-cell">
+                            {row.points}
+                            {row.adjustment !== 0 && <sup>*</sup>}
+                          </td>
                           <td>{row.wins}</td>
                           <td>{row.losses}</td>
                           <td>
@@ -950,16 +1031,25 @@ export default function App() {
               <div className="table-legend">
                 {playoffSpots > 0 && (
                   <span className="legend-item">
-                    <span className="zone-dot zone-playoff" /> Strefa Play-off (Top {playoffSpots})
+                    <span className="zone-dot zone-playoff" /> Play-off
                   </span>
                 )}
-                {relegationSpots > 0 && (
+                {showRelegation && (
                   <span className="legend-item">
-                    <span className="zone-dot zone-relegation" /> Strefa spadkowa / baraże
+                    <span className="zone-dot zone-relegation" /> Strefa spadkowa
                   </span>
                 )}
-                <span className="legend-tip">Kliknij dowolną drużynę, aby zobaczyć jej skład i mecze.</span>
+                <span className="legend-tip">Kliknij drużynę, aby zobaczyć skład i mecze.</span>
               </div>
+              {divAdjustments.length > 0 && (
+                <ul className="adjustment-notes">
+                  {divAdjustments.map((a) => (
+                    <li key={a.id}>
+                      * {teamsById[a.team_id]?.name}: {a.points > 0 ? `+${a.points}` : a.points} pkt. {a.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}
@@ -969,13 +1059,11 @@ export default function App() {
           <div className="container section-stack">
             <div className="page-head">
               <div>
-                <span className="kicker">Terminarz rozgrywek</span>
-                <h1>Kolejki, Godziny i Wyniki</h1>
-                <p className="muted">Sprawdź godziny spotkań, hale, wyniki set po secie oraz nagrodzonych MVP.</p>
+                <h1>Terminarz i wyniki</h1>
               </div>
               {isAdmin && (
-                <button className="btn btn-primary" onClick={() => goToTab('admin')}>
-                  + Dodaj mecz / Wpisz wynik
+                <button className="btn btn-primary" onClick={() => openAdmin('schedule')}>
+                  Dodaj mecz
                 </button>
               )}
             </div>
@@ -1001,6 +1089,7 @@ export default function App() {
               <div className="filter-controls">
                 <select
                   className="input-control"
+                  aria-label="Drużyna"
                   value={scheduleTeamFilter}
                   onChange={(e) => setScheduleTeamFilter(e.target.value)}
                 >
@@ -1013,12 +1102,14 @@ export default function App() {
                 </select>
                 <select
                   className="input-control"
+                  aria-label="Status meczu"
                   value={scheduleStatusFilter}
                   onChange={(e) => setScheduleStatusFilter(e.target.value)}
                 >
                   <option value="all">Wszystkie mecze</option>
                   <option value="scheduled">Nadchodzące</option>
                   <option value="finished">Rozegrane</option>
+                  <option value="postponed">Przełożone</option>
                 </select>
               </div>
             </div>
@@ -1036,7 +1127,10 @@ export default function App() {
                   const doneCount = list.filter((m) => m.status === 'finished').length;
                   return (
                     <div className="card" key={r}>
-                      <div className="card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.6rem' }}>
+                      <div
+                        className="card-header"
+                        style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.6rem' }}
+                      >
                         <h2>Kolejka {r}</h2>
                         <span className={`badge ${doneCount === list.length ? 'badge-win' : 'badge-accent'}`}>
                           {doneCount === list.length ? 'Zakończona' : `${doneCount}/${list.length} rozegranych`}
@@ -1101,29 +1195,28 @@ export default function App() {
           <div className="container section-stack">
             <div className="page-head">
               <div>
-                <span className="kicker">Uczestnicy rozgrywek</span>
-                <h1>Drużyny — {activeDivisionName}</h1>
-                <p className="muted">Kliknij kartę drużyny, aby zobaczyć pełny skład, bilans i terminarz.</p>
+                <h1>Drużyny</h1>
               </div>
               <div className="form-actions">
                 <button className="btn btn-secondary" onClick={() => setApplyModalOpen(true)}>
                   Zgłoś nową drużynę
                 </button>
                 {isAdmin && (
-                  <button className="btn btn-primary" onClick={() => goToTab('admin')}>
-                    + Dodaj drużynę (Admin)
+                  <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
+                    Dodaj drużynę
                   </button>
                 )}
               </div>
             </div>
 
+            {divTeams.length === 0 && <p className="muted">W tej dywizji nie ma jeszcze drużyn.</p>}
             <div className="teams-grid">
               {divTeams.map((t) => {
                 const idx = standings.findIndex((r) => r.team.id === t.id);
                 const st = standings[idx];
                 const rosterCount = divPlayers.filter((p) => p.team_id === t.id).length;
                 return (
-                  <article key={t.id} className="team-card" onClick={() => setModalTeamId(t.id)}>
+                  <article key={t.id} className="team-card" {...pressable(() => setModalTeamId(t.id))}>
                     <div className="team-card-head">
                       <TeamCrest team={t} size="lg" />
                       <div>
@@ -1169,13 +1262,11 @@ export default function App() {
           <div className="container section-stack">
             <div className="page-head">
               <div>
-                <span className="kicker">Baza graczy</span>
-                <h1>Zawodnicy i Statystyki</h1>
-                <p className="muted">Wyszukaj zawodnika po nazwisku, filtruj po drużynie lub pozycji na boisku.</p>
+                <h1>Zawodnicy</h1>
               </div>
               {isAdmin && (
-                <button className="btn btn-primary" onClick={() => goToTab('admin')}>
-                  + Dodaj zawodnika
+                <button className="btn btn-primary" onClick={() => openAdmin('teams')}>
+                  Dodaj zawodnika
                 </button>
               )}
             </div>
@@ -1184,13 +1275,15 @@ export default function App() {
               <input
                 type="search"
                 className="input-control search-input"
-                placeholder="Szukaj zawodnika (np. Wiśniewski)..."
+                placeholder="Szukaj zawodnika"
+                aria-label="Szukaj zawodnika"
                 value={playerSearch}
                 onChange={(e) => setPlayerSearch(e.target.value)}
               />
               <div className="filter-controls">
                 <select
                   className="input-control"
+                  aria-label="Drużyna"
                   value={playerTeamFilter}
                   onChange={(e) => setPlayerTeamFilter(e.target.value)}
                 >
@@ -1203,6 +1296,7 @@ export default function App() {
                 </select>
                 <select
                   className="input-control"
+                  aria-label="Pozycja"
                   value={playerPosFilter}
                   onChange={(e) => setPlayerPosFilter(e.target.value)}
                 >
@@ -1215,14 +1309,15 @@ export default function App() {
                 </select>
                 <select
                   className="input-control"
+                  aria-label="Sortowanie"
                   value={playerSort}
                   onChange={(e) => setPlayerSort(e.target.value)}
                 >
-                  <option value="mvp">Sortuj: MVP & Głosy</option>
-                  <option value="points">Sortuj: Punkty</option>
-                  <option value="aces">Sortuj: Asy serwisowe</option>
-                  <option value="blocks">Sortuj: Bloki</option>
-                  <option value="name">Sortuj: Alfabetycznie</option>
+                  <option value="mvp">MVP i głosy</option>
+                  <option value="points">Punkty</option>
+                  <option value="aces">Asy serwisowe</option>
+                  <option value="blocks">Bloki</option>
+                  <option value="name">Alfabetycznie</option>
                 </select>
               </div>
             </div>
@@ -1246,7 +1341,7 @@ export default function App() {
                   </thead>
                   <tbody>
                     {filteredPlayers.map((p) => (
-                      <tr key={p.id} onClick={() => setModalPlayerId(p.id)}>
+                      <tr key={p.id} {...pressable(() => setModalPlayerId(p.id))}>
                         <td>
                           <strong>#{p.number}</strong>
                         </td>
@@ -1259,10 +1354,8 @@ export default function App() {
                             <span>{p.team?.name}</span>
                           </div>
                         </td>
-                        <td>
-                          <span className="badge badge-muted">{p.position}</span>
-                        </td>
-                        <td>{p.height} cm</td>
+                        <td>{p.position ? <span className="badge badge-muted">{p.position}</span> : '—'}</td>
+                        <td>{p.height ? `${p.height} cm` : '—'}</td>
                         <td>
                           <strong>{p.points}</strong>
                         </td>
@@ -1275,6 +1368,9 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
+              {filteredPlayers.length === 0 && (
+                <p className="muted empty-note">Brak zawodników spełniających kryteria.</p>
+              )}
             </div>
           </div>
         )}
@@ -1282,24 +1378,19 @@ export default function App() {
         {/* TAB 7: PANEL ORGANIZATORA */}
         {tab === 'admin' && isAdmin && (
           <AdminPage
-            league={league}
-            seasons={seasons}
+            data={data}
+            user={user}
             activeSeason={activeSeason}
-            divisions={divisions}
             activeDivisionId={activeDivisionId}
-            teams={data.teams}
-            players={data.players}
-            matches={data.matches}
-            news={news}
-            sponsors={sponsors}
-            applications={applications}
             teamsById={teamsById}
             initialMatchId={adminEditMatchId}
-            onSelectSeason={(sid) => {
-              setSelectedSeasonId(sid);
-              loadBootstrap(sid);
+            initialSection={adminSection}
+            onSelectSeason={changeSeason}
+            onNewLeague={() => {
+              seasonIdRef.current = null;
+              return changeSeason(null);
             }}
-            onRefresh={(sid) => loadBootstrap(sid ?? activeSeason?.id)}
+            onRefresh={() => loadBootstrap()}
             notify={notify}
           />
         )}
@@ -1311,20 +1402,32 @@ export default function App() {
           <div>
             <div className="footer-brand">{league.name}</div>
             <div className="muted">
-              {league.season}
+              {activeSeason?.name || league.season}
               {league.city ? ` · ${league.city}` : ''}
             </div>
           </div>
           <nav className="footer-links" aria-label="Stopka">
-            <button className="link-btn" onClick={() => goToTab('standings')}>Tabela</button>
-            <button className="link-btn" onClick={() => goToTab('schedule')}>Terminarz</button>
-            <button className="link-btn" onClick={() => goToTab('mvp')}>MVP</button>
-            <button className="link-btn" onClick={() => setApplyModalOpen(true)}>Zgłoś drużynę</button>
+            <button className="link-btn" onClick={() => goToTab('standings')}>
+              Tabela
+            </button>
+            <button className="link-btn" onClick={() => goToTab('schedule')}>
+              Terminarz
+            </button>
+            <button className="link-btn" onClick={() => goToTab('mvp')}>
+              MVP
+            </button>
+            <button className="link-btn" onClick={() => setApplyModalOpen(true)}>
+              Zgłoś drużynę
+            </button>
             {league.contact_email && (
-              <a className="link-btn" href={`mailto:${league.contact_email}`}>Kontakt</a>
+              <a className="link-btn" href={`mailto:${league.contact_email}`}>
+                Kontakt
+              </a>
             )}
           </nav>
-          <div className="muted footer-copy">© {new Date().getFullYear()} {league.name}</div>
+          <div className="muted footer-copy">
+            © {new Date().getFullYear()} {league.name}
+          </div>
         </div>
       </footer>
 
@@ -1360,12 +1463,13 @@ export default function App() {
         <AuthModal
           isProd={isProd}
           onClose={() => setAuthModalOpen(false)}
-          onAuthSuccess={(u) => {
-            setUser(u);
-            loadBootstrap();
-          }}
+          onAuthSuccess={() => loadBootstrap().catch((err) => notify(err.message, true))}
           notify={notify}
         />
+      )}
+
+      {accountModalOpen && user && (
+        <AccountModal user={user} onClose={() => setAccountModalOpen(false)} onSignOut={signOut} notify={notify} />
       )}
 
       {applyModalOpen && (

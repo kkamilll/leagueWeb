@@ -1,10 +1,13 @@
-const crypto = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+const scrypt = promisify(crypto.scrypt);
 
 // Lightweight zero-dependency .env loader (does not overwrite existing env vars)
 (function loadDotEnv() {
-  const envPath = path.join(__dirname, '..', '.env');
+  const envPath = path.join(import.meta.dirname, '..', '.env');
   if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
   for (const line of lines) {
@@ -13,7 +16,10 @@ const path = require('node:path');
     const eq = trimmed.indexOf('=');
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    const val = trimmed
+      .slice(eq + 1)
+      .trim()
+      .replace(/^["']|["']$/g, '');
     if (key && !(key in process.env)) {
       process.env[key] = val;
     }
@@ -24,32 +30,40 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const DEV_FALLBACK_SECRET = 'volley-pro-league-local-dev-secret-2026';
 const SECRET = process.env.JWT_SECRET || DEV_FALLBACK_SECRET;
 
-if (IS_PROD && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 24 || process.env.JWT_SECRET === DEV_FALLBACK_SECRET)) {
-  console.error('[SECURITY] Błąd: W trybie NODE_ENV=production musisz ustawić bezpieczny JWT_SECRET (min. 24 znaki) w zmiennych środowiskowych!');
+if (
+  IS_PROD &&
+  (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 24 || process.env.JWT_SECRET === DEV_FALLBACK_SECRET)
+) {
+  console.error(
+    '[SECURITY] Błąd: W trybie NODE_ENV=production musisz ustawić bezpieczny JWT_SECRET (min. 24 znaki) w zmiennych środowiskowych!'
+  );
   process.exit(1);
 }
 
-function hashPassword(password) {
+// Async scrypt runs in the thread pool, so a burst of logins does not freeze the whole server.
+async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return `${salt}:${hash}`;
+  const hash = await scrypt(String(password), salt, 64);
+  return `${salt}:${hash.toString('hex')}`;
 }
 
-function verifyPassword(password, stored) {
-  if (!stored || !stored.includes(':')) return false;
-  const [salt, key] = stored.split(':');
-  const derived = crypto.scryptSync(String(password), salt, 64);
-  const keyBuf = Buffer.from(key, 'hex');
-  if (derived.length !== keyBuf.length) return false;
-  return crypto.timingSafeEqual(derived, keyBuf);
+// Compared against when the account does not exist, so response time does not reveal registered e-mails.
+const DUMMY_HASH = `${'0'.repeat(32)}:${'0'.repeat(128)}`;
+
+async function verifyPassword(password, stored) {
+  const [salt, key] = String(stored || DUMMY_HASH).split(':');
+  const derived = await scrypt(String(password), salt, 64);
+  const keyBuf = Buffer.from(key || '', 'hex');
+  return derived.length === keyBuf.length && crypto.timingSafeEqual(derived, keyBuf);
+}
+
+// Short fingerprint of the password hash: changing the password invalidates every older token.
+function passwordVersion(hash) {
+  return crypto.createHash('sha256').update(String(hash)).digest('hex').slice(0, 16);
 }
 
 function base64url(input) {
-  return Buffer.from(input)
-    .toString('base64')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
+  return Buffer.from(input).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
 function signToken(payload, expiresInSeconds = 60 * 60 * 24 * 14) {
@@ -92,44 +106,4 @@ function verifyToken(token) {
   }
 }
 
-function extractToken(req) {
-  const auth = req.headers.authorization || '';
-  if (auth.startsWith('Bearer ')) {
-    return auth.slice(7).trim();
-  }
-  return null;
-}
-
-function attachUser(req, _res, next) {
-  const token = extractToken(req);
-  req.user = token ? verifyToken(token) : null;
-  next();
-}
-
-function requireAuth(req, res, next) {
-  if (!req.user) {
-    return res.status(401).json({ error: 'Wymagane logowanie.' });
-  }
-  next();
-}
-
-function requireAdmin(req, res, next) {
-  if (!req.user) {
-    return res.status(401).json({ error: 'Wymagane logowanie.' });
-  }
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Brak uprawnień organizatora ligi.' });
-  }
-  next();
-}
-
-module.exports = {
-  IS_PROD,
-  hashPassword,
-  verifyPassword,
-  signToken,
-  verifyToken,
-  attachUser,
-  requireAuth,
-  requireAdmin
-};
+export { IS_PROD, hashPassword, verifyPassword, passwordVersion, signToken, verifyToken };

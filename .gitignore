@@ -12,3 +12,5 @@ server/league.db-*
 Thumbs.db
 .vscode/
 .idea/
+client/dist-demo/
+server/backup/

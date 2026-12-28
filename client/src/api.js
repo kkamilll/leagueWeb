@@ -1,3 +1,8 @@
+// `vite build --mode demo` (GitHub Pages): no server, the API runs in the browser.
+export const IS_DEMO = import.meta.env.MODE === 'demo';
+// Set when the frontend is hosted separately from the API, e.g. https://api.example.com
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 const TOKEN_KEY = 'vpl_auth_token';
 const VOTER_KEY = 'vpl_voter_id';
 
@@ -13,7 +18,7 @@ export function setToken(token) {
 export function getVoterId() {
   let id = localStorage.getItem(VOTER_KEY);
   if (!id) {
-    id = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    id = 'v_' + [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
     localStorage.setItem(VOTER_KEY, id);
   }
   return id;
@@ -30,19 +35,29 @@ export async function api(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || `Błąd serwera (${res.status})`);
-    err.status = res.status;
+  const { status, data } = await send(path, { ...options, headers });
+  if (status >= 400) {
+    const err = new Error(data.error || `Błąd serwera (${status})`);
+    err.status = status;
     throw err;
   }
   return data;
+}
+
+async function send(path, { method = 'GET', headers, body }) {
+  if (IS_DEMO) {
+    const { demoRequest } = await import('./demo');
+    // Express exposes header names in lower case
+    const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+    return demoRequest({ method, url: path, headers: lower, body });
+  }
+  let res;
+  try {
+    res = await fetch(API_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new Error('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.');
+  }
+  return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 /** "Dziś", "Jutro", "Za 3 dni", "Wczoraj", "3 dni temu" — relative to the local calendar day. */

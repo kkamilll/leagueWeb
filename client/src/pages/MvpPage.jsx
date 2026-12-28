@@ -1,5 +1,6 @@
 import TeamCrest from '../components/TeamCrest';
 import { formatDatePL } from '../api';
+import { pressable } from '../utils/ui';
 
 export default function MvpPage({
   matches,
@@ -15,7 +16,7 @@ export default function MvpPage({
   onOpenPlayer
 }) {
   const finished = matches
-    .filter((m) => m.status === 'finished')
+    .filter((m) => m.status === 'finished' && !m.walkover)
     .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
 
   const activeMatch = finished.find((m) => m.id === selectedMatchId) || finished[0] || null;
@@ -33,11 +34,8 @@ export default function MvpPage({
     <div className="container section-stack">
       <div className="page-head">
         <div>
-          <span className="kicker">Wybór kibiców i statystyki</span>
           <h1>Głosowanie na MVP</h1>
-          <p className="muted">
-            Oddaj głos na najlepszego zawodnika wybranego meczu (zapisywany w bazie danych SQLite) i śledź klasyfikację sezonu.
-          </p>
+          <p className="muted">Wybierz najlepszego zawodnika meczu. Głos możesz zmienić w każdej chwili.</p>
         </div>
       </div>
 
@@ -45,8 +43,7 @@ export default function MvpPage({
         <div className="card">
           <div className="card-header">
             <div>
-              <span className="kicker">Głosowanie kibiców</span>
-              <h2>Wybierz MVP Meczu</h2>
+              <h2>MVP meczu</h2>
             </div>
             <span className={`badge ${myVote ? 'badge-win' : 'badge-accent'}`}>
               {myVote ? 'Twój głos oddany' : 'Głosowanie otwarte'}
@@ -57,8 +54,8 @@ export default function MvpPage({
             <p className="muted">Brak rozegranych meczów w tej dywizji.</p>
           ) : (
             <>
-              <div className="form-group">
-                <label>Wybierz rozegrany mecz:</label>
+              <label className="form-group">
+                <span>Wybierz rozegrany mecz:</span>
                 <select
                   className="input-control"
                   value={activeMatch.id}
@@ -74,7 +71,7 @@ export default function MvpPage({
                     );
                   })}
                 </select>
-              </div>
+              </label>
 
               <div className="mvp-match-banner">
                 <div>
@@ -88,12 +85,11 @@ export default function MvpPage({
                   </div>
                 </div>
                 {activeMatch.mvpPlayerId && playersById[activeMatch.mvpPlayerId] && (
-                  <span className="badge badge-gold">
-                    ★ Oficjalny MVP: {playersById[activeMatch.mvpPlayerId].name}
-                  </span>
+                  <span className="badge badge-gold">★ Oficjalny MVP: {playersById[activeMatch.mvpPlayerId].name}</span>
                 )}
               </div>
 
+              {candidates.length === 0 && <p className="muted">Te drużyny nie mają jeszcze zawodników w składzie.</p>}
               <div className="mvp-candidates-list">
                 {candidates.map((p) => {
                   const team = teamsById[p.team_id];
@@ -104,14 +100,18 @@ export default function MvpPage({
                     <div key={p.id} className={`candidate-card ${isMyPick ? 'voted' : ''}`}>
                       <div className="candidate-bar" style={{ width: `${pct}%` }} />
                       <div className="candidate-inner">
-                        <div className="candidate-info" style={{ cursor: 'pointer' }} onClick={() => onOpenPlayer(p.id)}>
+                        <div
+                          className="candidate-info"
+                          style={{ cursor: 'pointer' }}
+                          {...pressable(() => onOpenPlayer(p.id))}
+                        >
                           <TeamCrest team={team} size="sm" />
                           <div>
                             <div className="candidate-name">
                               #{p.number} {p.name}
                             </div>
                             <div className="candidate-sub">
-                              {team?.name} · {p.position}
+                              {[team?.name, p.position].filter(Boolean).join(' · ')}
                             </div>
                           </div>
                         </div>
@@ -139,14 +139,13 @@ export default function MvpPage({
         <div className="card">
           <div className="card-header">
             <div>
-              <span className="kicker">Klasyfikacja generalna</span>
-              <h2>Ranking MVP Sezonu</h2>
+              <h2>Ranking sezonu</h2>
             </div>
           </div>
 
           <div className="mvp-podium">
             {rankedPlayers.slice(0, 3).map((p, idx) => (
-              <div key={p.id} className={`podium-card rank-${idx + 1}`} onClick={() => onOpenPlayer(p.id)}>
+              <div key={p.id} className={`podium-card rank-${idx + 1}`} {...pressable(() => onOpenPlayer(p.id))}>
                 <div className="podium-rank">#{idx + 1}</div>
                 <TeamCrest team={p.team} size="sm" />
                 <div className="podium-name">{p.name}</div>
@@ -164,13 +163,13 @@ export default function MvpPage({
                   <th>#</th>
                   <th>Zawodnik</th>
                   <th>Drużyna</th>
-                  <th>Statuetki MVP</th>
-                  <th>Głosy kibiców</th>
+                  <th>MVP</th>
+                  <th>Głosy</th>
                 </tr>
               </thead>
               <tbody>
                 {rankedPlayers.slice(0, 12).map((p, idx) => (
-                  <tr key={p.id} onClick={() => onOpenPlayer(p.id)}>
+                  <tr key={p.id} {...pressable(() => onOpenPlayer(p.id))}>
                     <td className="pos-cell">{idx + 1}</td>
                     <td>
                       <strong>{p.name}</strong>
