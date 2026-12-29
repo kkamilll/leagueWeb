@@ -1,5 +1,17 @@
 # Hosting
 
+## Porównanie
+
+| | GitHub Pages (demo) | Na komputerze (teraz) | Własny serwer (VPS) | Render, Railway, Fly.io | Później: kilka serwerów |
+| --- | --- | --- | --- | --- | --- |
+| Baza | w przeglądarce | SQLite | SQLite | SQLite na płatnym trwałym dysku | PostgreSQL, np. Neon lub Supabase |
+| Gdzie są dane | localStorage, tylko na tym urządzeniu | `server/league.db` | ścieżka w `DB_PATH`, w Dockerze `/data/league.db` | dysk podłączony do usługi | w usłudze bazodanowej |
+| HTTPS | jest | niepotrzebny | Caddy | jest | jest |
+| Zmiany w kodzie | nie | nie | nie | nie | tak: `server/db.js` i zapytania w `server/api.js` |
+| Konta | pokazowe | tak | tak | tak | tak |
+
+SQLite to jeden plik obsługiwany przez samą aplikację, więc nie trzeba instalować ani opłacać serwera bazy. Wystarcza, dopóki aplikacja działa w jednej kopii.
+
 ## GitHub Pages
 
 1. Wypchnij repozytorium na GitHub.

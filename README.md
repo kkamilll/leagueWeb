@@ -65,9 +65,15 @@ Wzór: [`.env.example`](.env.example).
 
 ## Hosting
 
-**GitHub Pages (demo):** w ustawieniach repozytorium wybierz Pages → Source → GitHub Actions. Każdy push na `main` publikuje stronę. Całe API działa wtedy w przeglądarce, a zmiany widzi tylko osoba, która je wprowadziła.
+| | Gdzie | Baza | Co trzeba zrobić |
+| --- | --- | --- | --- |
+| **Teraz** | GitHub Pages (demo) | w przeglądarce | nic, publikuje się po `git push` |
+| **Teraz** | Na komputerze | SQLite | patrz Uruchomienie |
+| **Może być** | Własny serwer (VPS) | SQLite | Docker, domena i HTTPS (Caddy) |
+| **Może być** | Render, Railway, Fly.io | SQLite | podłączyć repozytorium i płatny trwały dysk |
+| **Później** | Kilka serwerów | PostgreSQL, np. Neon lub Supabase | zmiany w kodzie zapytań do bazy |
 
-**Serwer (prawdziwa liga):** VPS, Railway, Render lub Fly.io z trwałym dyskiem i HTTPS.
+W demo zmiany widzi tylko osoba, która je wprowadziła. Prawdziwa liga potrzebuje serwera:
 
 ```bash
 docker build -t leagueweb .
