@@ -6,7 +6,7 @@
 - [x] W ustawieniach repozytorium wybrać Pages → Source → GitHub Actions
 - [x] Sprawdzić stronę pod adresem https://kkamilll.github.io/leagueWeb/
 
-## Prawdziwa liga na serwerze
+## Hosting: prawdziwa liga na serwerze
 
 - [ ] Wybrać hosting z trwałym dyskiem i wdrożyć według [docs/hosting.md](docs/hosting.md) (obraz Dockera nie był jeszcze sprawdzony na serwerze)
 - [ ] Ustawić `NODE_ENV=production`, `JWT_SECRET`, `ADMIN_EMAIL` i `ADMIN_PASSWORD`
