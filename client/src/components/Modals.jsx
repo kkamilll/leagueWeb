@@ -61,7 +61,7 @@ export function TeamModal({ team, standingsRow, rank, roster, matches, teamsById
           <div>
             <h2>{team.name}</h2>
             <div className="muted">
-              Trener: {team.coach || '—'} · Hala: {team.hall || '—'}
+              Trener: {team.coach || '-'} · Hala: {team.hall || '-'}
             </div>
           </div>
         </div>
@@ -114,8 +114,8 @@ export function TeamModal({ team, standingsRow, rank, roster, matches, teamsById
                       <strong>#{p.number}</strong>
                     </td>
                     <td>{p.name}</td>
-                    <td>{p.position || '—'}</td>
-                    <td>{p.height ? `${p.height} cm` : '—'}</td>
+                    <td>{p.position || '-'}</td>
+                    <td>{p.height ? `${p.height} cm` : '-'}</td>
                     <td>{p.points}</td>
                   </tr>
                 ))}

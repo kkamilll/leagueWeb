@@ -824,7 +824,7 @@ function seedDemoData(db, now) {
   const insertNews = db.prepare('INSERT INTO news (title, body, category, author_name) VALUES (?, ?, ?, ?)');
   insertNews.run(
     'Hit 4. kolejki: Błyskawica Północ podejmuje Sokół Volley!',
-    'W najbliższą sobotę o 17:00 na Hali OSiR Centrum (Boisko A) zespół Błyskawicy zmierzy się z groźnym Sokołem. Wstęp na trybuny jest bezpłatny — zapraszamy kibiców!',
+    'W najbliższą sobotę o 17:00 na Hali OSiR Centrum (Boisko A) zespół Błyskawicy zmierzy się z groźnym Sokołem. Wstęp na trybuny jest bezpłatny - zapraszamy kibiców!',
     'Zapowiedź',
     'Biuro Ligi'
   );

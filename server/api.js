@@ -1215,7 +1215,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
     if (!pm.home_id || !pm.away_id) {
       return res
         .status(400)
-        .json({ error: 'Para tego meczu nie jest jeszcze znana — najpierw wpisz wyniki półfinałów.' });
+        .json({ error: 'Para tego meczu nie jest jeszcze znana - najpierw wpisz wyniki półfinałów.' });
     }
 
     const season = getActiveSeasonRow(pm.season_id);
@@ -1233,7 +1233,7 @@ export function registerApi(app, { db, auth, limits, isProd, backup }) {
         : Math.max(h, a) === (format === 'bo3' ? 2 : 3) && Math.min(h, a) < (format === 'bo3' ? 2 : 3));
     if (!valid) {
       const hint = format === 'bo5' ? '3:0, 3:1 lub 3:2' : format === 'bo3' ? '2:0 lub 2:1' : '3:0 lub 2:1';
-      return res.status(400).json({ error: `Niepoprawny wynik w setach — dozwolone: ${hint}.` });
+      return res.status(400).json({ error: `Niepoprawny wynik w setach - dozwolone: ${hint}.` });
     }
 
     transaction(() => {

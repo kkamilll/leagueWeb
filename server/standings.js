@@ -41,14 +41,14 @@ function validateMatchSets(sets, matchFormat = 'bo5') {
   }
   const sc = getMatchSetScore(sets);
 
-  // In Bo3/Bo5 the match ends as soon as one team wins enough sets — no extra sets after that.
+  // In Bo3/Bo5 the match ends as soon as one team wins enough sets - no extra sets after that.
   if (matchFormat !== 'fixed3') {
     const target = matchFormat === 'bo3' ? 2 : 3;
     let hw = 0;
     let aw = 0;
     for (let i = 0; i < sets.length; i++) {
       if (hw === target || aw === target) {
-        return `Mecz był rozstrzygnięty po secie ${i} — usuń nadmiarowe sety.`;
+        return `Mecz był rozstrzygnięty po secie ${i} - usuń nadmiarowe sety.`;
       }
       if (Number(sets[i][0]) > Number(sets[i][1])) hw++;
       else aw++;

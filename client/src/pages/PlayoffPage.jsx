@@ -99,7 +99,7 @@ export default function PlayoffPage({
               <span style={{ color: homeWon ? 'var(--primary-text)' : undefined }}>{home ? home.name : homePh}</span>
             </div>
             <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem' }}>
-              {done ? pm.home_score : '—'}
+              {done ? pm.home_score : '-'}
             </strong>
           </div>
 
@@ -112,7 +112,7 @@ export default function PlayoffPage({
               <span style={{ color: awayWon ? 'var(--primary-text)' : undefined }}>{away ? away.name : awayPh}</span>
             </div>
             <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem' }}>
-              {done ? pm.away_score : '—'}
+              {done ? pm.away_score : '-'}
             </strong>
           </div>
         </div>

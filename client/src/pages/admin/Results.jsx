@@ -121,7 +121,7 @@ export default function Results({ ctx, matchId, setMatchId }) {
             <optgroup key={label} label={label}>
               {list.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {`${formatDatePL(m.date)} · kol. ${m.round} · ${teamsById[m.homeId]?.name} – ${teamsById[m.awayId]?.name}${
+                  {`${formatDatePL(m.date)} · kol. ${m.round} · ${teamsById[m.homeId]?.name} - ${teamsById[m.awayId]?.name}${
                     m.status === 'finished' ? ` ${m.score.home}:${m.score.away}` : ''
                   }`}
                 </option>
@@ -311,7 +311,7 @@ export default function Results({ ctx, matchId, setMatchId }) {
           style={{ marginLeft: 'auto' }}
           onClick={() =>
             ask({
-              confirm: `Mecz ${teamsById[match.homeId]?.name} – ${teamsById[match.awayId]?.name} zniknie razem z wynikiem i głosami.`,
+              confirm: `Mecz ${teamsById[match.homeId]?.name} - ${teamsById[match.awayId]?.name} zniknie razem z wynikiem i głosami.`,
               label: 'Usuń mecz',
               method: 'DELETE',
               path: `/api/matches/${match.id}`,

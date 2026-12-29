@@ -60,7 +60,7 @@ async function send(path, { method = 'GET', headers, body }) {
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 
-/** "Dziś", "Jutro", "Za 3 dni", "Wczoraj", "3 dni temu" — relative to the local calendar day. */
+/** "Dziś", "Jutro", "Za 3 dni", "Wczoraj", "3 dni temu" - relative to the local calendar day. */
 export function relativeDayLabel(isoDate) {
   if (!isoDate) return '';
   const [y, m, d] = String(isoDate).split('-').map(Number);

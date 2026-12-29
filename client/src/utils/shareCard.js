@@ -2,7 +2,7 @@
 // Generator grafik 1080x1080 PNG na Instagram/Facebook + Eksport CSV
 // ============================================================================
 
-// Canvas does not wait for web fonts — make sure Barlow/Inter are loaded before drawing.
+// Canvas does not wait for web fonts - make sure Barlow/Inter are loaded before drawing.
 async function ensureFonts() {
   try {
     if (document.fonts) {
@@ -196,7 +196,7 @@ export async function downloadStandingsGraphic({ league, divisionName, standings
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 62px "Barlow Condensed", sans-serif';
-  ctx.fillText(`TABELA — ${(divisionName || '').toUpperCase()}`, 540, 152);
+  ctx.fillText(`TABELA - ${(divisionName || '').toUpperCase()}`, 540, 152);
 
   // Table header
   const startY = 215;

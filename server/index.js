@@ -92,7 +92,7 @@ if (fs.existsSync(distDir)) {
     res.sendFile(path.join(distDir, 'index.html'));
   });
 } else {
-  console.warn('[LeagueWeb] Brak client/dist — uruchom "npm run build", aby serwować frontend.');
+  console.warn('[LeagueWeb] Brak client/dist - uruchom "npm run build", aby serwować frontend.');
 }
 
 // Central error handler: never leak stack traces to clients
@@ -116,7 +116,7 @@ const server = app.listen(PORT, HOST, () => {
 });
 
 function shutdown(signal) {
-  console.log(`[LeagueWeb] ${signal} — zamykanie serwera...`);
+  console.log(`[LeagueWeb] ${signal} - zamykanie serwera...`);
   server.close(() => {
     try {
       db.close();

@@ -1222,7 +1222,7 @@ export default function App() {
                       <div>
                         <h3>{t.name}</h3>
                         <div className="muted" style={{ fontSize: '0.82rem' }}>
-                          Trener: {t.coach || '—'}
+                          Trener: {t.coach || '-'}
                         </div>
                       </div>
                     </div>
@@ -1244,7 +1244,7 @@ export default function App() {
                     </div>
                     <div className="muted" style={{ fontSize: '0.82rem' }}>
                       <div>
-                        <strong>Hala:</strong> {t.hall || '—'}
+                        <strong>Hala:</strong> {t.hall || '-'}
                       </div>
                       <div>
                         <strong>Skład:</strong> {rosterCount} zawodników
@@ -1354,8 +1354,8 @@ export default function App() {
                             <span>{p.team?.name}</span>
                           </div>
                         </td>
-                        <td>{p.position ? <span className="badge badge-muted">{p.position}</span> : '—'}</td>
-                        <td>{p.height ? `${p.height} cm` : '—'}</td>
+                        <td>{p.position ? <span className="badge badge-muted">{p.position}</span> : '-'}</td>
+                        <td>{p.height ? `${p.height} cm` : '-'}</td>
                         <td>
                           <strong>{p.points}</strong>
                         </td>

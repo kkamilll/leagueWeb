@@ -48,7 +48,7 @@ function parseLines(text) {
     .filter((cells) => cells.some(Boolean));
 }
 
-/** "7; Jan Nowak; Libero; 185" — only the name is required and the columns may come in any order. */
+/** "7; Jan Nowak; Libero; 185" - only the name is required and the columns may come in any order. */
 export function parsePlayers(text) {
   return parseLines(text).map((cells) => {
     const player = {};
@@ -66,7 +66,7 @@ export function parsePlayers(text) {
   });
 }
 
-/** "Nazwa; Skrót; Trener; Hala" — only the name is required. */
+/** "Nazwa; Skrót; Trener; Hala" - only the name is required. */
 export function parseTeams(text) {
   return parseLines(text).map(([name, short, coach, hall]) => ({ name, short, coach, hall }));
 }

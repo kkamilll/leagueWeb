@@ -38,7 +38,7 @@ export default function MatchCard({
         </div>
 
         <div className={`match-score-box ${isFinished ? '' : 'upcoming'}`}>
-          {isFinished ? `${sc.home} : ${sc.away}` : match.status === 'postponed' ? '— : —' : match.time}
+          {isFinished ? `${sc.home} : ${sc.away}` : match.status === 'postponed' ? '- : -' : match.time}
         </div>
 
         <div className="match-side away" role="button" {...pressable(() => away && onOpenTeam(away.id))}>
