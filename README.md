@@ -4,7 +4,7 @@
 
 Strona i panel organizatora dla ligi siatkarskiej: tabele, terminarz, wyniki, play-offy i głosowanie na MVP.
 
-**Demo:** https://kkamilll.github.io/leagueWeb/
+**[Demo](https://kkamilll.github.io/leagueWeb/)**
 
 ![LeagueWeb, strona główna](docs/screenshot.png)
 
